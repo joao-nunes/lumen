@@ -12,6 +12,7 @@ from datetime import UTC
 from types import TracebackType
 
 from lumen.api.clock import Clock
+from lumen.domain.hosted import Feature, Outcome
 
 METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
 _MIDDLEWARE = "lumen.api.middleware"  # the frames that catch every crash, so they add nothing
@@ -85,6 +86,21 @@ class EventLog:
                             for e in _exception_chain(exc)
                         ],
                         "frames": _lumen_frames(exc.__traceback__),
+                    }
+                )
+            )
+
+    def hosted_call(self, *, feature: Feature, outcome: Outcome, duration_ms: int) -> None:
+        """Every hosted call and blocked attempt (spec 012 §2.4): never a user ID, the text or
+        token counts, which stay in the person's own audit log."""
+        with suppress(Exception):
+            self._write(
+                self._line(
+                    {
+                        "event": "hosted_call",
+                        "feature": Feature(feature).value,
+                        "outcome": Outcome(outcome).value,
+                        "duration_ms": duration_ms,
                     }
                 )
             )

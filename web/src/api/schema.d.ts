@@ -165,6 +165,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hosted-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Hosted Calls
+         * @description The person's audit log, newest first, a page at a time.
+         */
+        get: operations["list_hosted_calls_api_hosted_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/overview": {
         parameters: {
             query?: never;
@@ -175,6 +195,27 @@ export interface paths {
         /** Read Overview */
         get: operations["read_overview_api_overview_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Privacy */
+        get: operations["read_privacy_api_settings_privacy_get"];
+        /**
+         * Write Privacy
+         * @description Saves the person's choice, even when the server forces local-only.
+         */
+        put: operations["write_privacy_api_settings_privacy_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -341,6 +382,38 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * Feature
+         * @description Who asked for a hosted call. A feature that calls the gateway adds itself here.
+         * @enum {string}
+         */
+        Feature: "rehydration_measurement";
+        /** HostedCallOut */
+        HostedCallOut: {
+            feature: components["schemas"]["Feature"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string | null;
+            outcome: components["schemas"]["Outcome"];
+            /** Sent Text */
+            sent_text: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /** HostedCallsPage */
+        HostedCallsPage: {
+            /** Calls */
+            calls: components["schemas"]["HostedCallOut"][];
+            /** Next */
+            next: string | null;
+        };
         /** Me */
         Me: {
             /** Email */
@@ -351,6 +424,13 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * Outcome
+         * @description How a hosted call ended, as logged. The audit table holds every value but
+         *     `STORAGE_FAILED`, which by definition couldn't be written there.
+         * @enum {string}
+         */
+        Outcome: "sending" | "sent" | "local_only" | "not_configured" | "redaction_unavailable" | "storage_failed" | "provider_failed" | "bad_reply";
         /**
          * Outlook
          * @description Direction interpreted through the dimension's polarity.
@@ -397,6 +477,18 @@ export interface components {
          * @enum {string}
          */
         Polarity: "higher_is_better" | "higher_is_worse";
+        /** PrivacyIn */
+        PrivacyIn: {
+            /** Local Only */
+            local_only: boolean;
+        };
+        /** PrivacyOut */
+        PrivacyOut: {
+            /** Local Only */
+            local_only: boolean;
+            /** Server Local Only */
+            server_local_only: boolean;
+        };
         /** Registered */
         Registered: {
             /**
@@ -1032,6 +1124,46 @@ export interface operations {
             };
         };
     };
+    list_hosted_calls_api_hosted_calls_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedCallsPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     read_overview_api_overview_get: {
         parameters: {
             query: {
@@ -1054,6 +1186,95 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_privacy_api_settings_privacy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    write_privacy_api_settings_privacy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

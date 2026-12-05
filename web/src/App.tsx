@@ -4,6 +4,7 @@ import { AuthenticatedLayout } from "./screens/AuthenticatedLayout";
 import { ContextScreen } from "./screens/ContextScreen";
 import { AuthForm } from "./screens/AuthForm";
 import { OverviewScreen } from "./screens/OverviewScreen";
+import { PrivacyScreen } from "./screens/PrivacyScreen";
 import { ThemeToggle } from "./screens/ThemeToggle";
 import { CheckinScreen } from "./screens/CheckinScreen";
 
@@ -18,6 +19,7 @@ export function App() {
             <Route path="/" element={<CheckinScreen />} />
             <Route path="/overview" element={<OverviewScreen />} />
             <Route path="/context" element={<ContextScreen />} />
+            <Route path="/privacy" element={<PrivacyScreen />} />
           </Route>
         </Routes>
       </div>

@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str | None = None
 
+    # Hosted calls (spec 012). `true` forces local-only mode for everyone on this server.
+    local_only_mode: bool = False
+    # The hosted model and its key. No key means hosted calls are unavailable (not_configured).
+    hosted_model: str = "gpt-6-luna"
+    hosted_api_key: SecretStr | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:

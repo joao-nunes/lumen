@@ -65,6 +65,22 @@ LOCAL_MODEL = "src/lumen/privacy/local_model.py"
 DETECTOR = "src/lumen/privacy/ollama.py"
 REDACTION_EVALUATION = "src/lumen/privacy/evaluation.py"
 CLAUDE_SETTINGS = ".claude/settings.json"
+HOSTED = "src/lumen/privacy/hosted.py"
+HOSTED_MIGRATION = "migrations/versions/2026_12_05_1200-5e7a2c9d1f40_hosted_gateway.py"
+# The three checks of the hosted gateway's step 1, in their order (spec 012 §2.1).
+HOSTED_SERVER = (
+    "        if self._server_local_only:\n            self._blocked(call, Reason.LOCAL_ONLY)\n"
+)
+HOSTED_KEY = (
+    "        model = self._model\n"
+    "        if model is None:\n"
+    "            self._blocked(call, Reason.NOT_CONFIGURED)\n"
+)
+HOSTED_READ = (
+    "        settings = self._read_settings(owner)\n"
+    "        if settings is None:\n"
+    "            self._fail(call, Reason.STORAGE_FAILED)\n"
+)
 LOG_MIDDLEWARE = (
     "    app.add_middleware(RequestLogMiddleware, log=EventLog(clock) if log is None else log)\n"
 )
@@ -2039,6 +2055,168 @@ GROUPS: dict[str, list[Mutant]] = {
             "the wrong placeholder type counts as right",
             "        and kind[1] == identifier.type.value\n",
             "",
+        ),
+    ],
+    "hosted": [
+        Mutant(
+            HOSTED,
+            "the person's local-only setting ignored",
+            "        if local_only:\n            self._blocked(call, Reason.LOCAL_ONLY)\n",
+            "",
+        ),
+        Mutant(
+            HOSTED,
+            "the person's local-only setting inverted",
+            "        if local_only:\n",
+            "        if not local_only:\n",
+        ),
+        Mutant(
+            HOSTED,
+            "the server's local-only switch ignored",
+            "        if self._server_local_only:\n",
+            "        if False:\n",
+        ),
+        Mutant(
+            HOSTED,
+            "local-only read once and cached",
+            "        settings = self._read_settings(owner)\n",
+            '        settings = self.__dict__.setdefault("_cached", self._read_settings(owner))\n',
+        ),
+        Mutant(
+            HOSTED,
+            "step 1 reads the person's settings before the server's switch and the key",
+            HOSTED_SERVER + HOSTED_KEY + HOSTED_READ,
+            HOSTED_READ + HOSTED_SERVER + HOSTED_KEY,
+        ),
+        Mutant(
+            HOSTED,
+            "step 1 checks the API key before the server's switch",
+            HOSTED_SERVER + HOSTED_KEY,
+            HOSTED_KEY + HOSTED_SERVER,
+        ),
+        Mutant(
+            HOSTED,
+            "the audit row written after sending",
+            "        call_id = uuid.uuid4()\n"
+            "        if not self._record_sending(call, call_id, model, pseudonymized):\n"
+            "            self._fail(call, Reason.STORAGE_FAILED)\n"
+            "\n"
+            "        # Step 4: send.\n"
+            "        reply = self._send(model, instructions, pseudonymized.text)\n",
+            "        call_id = uuid.uuid4()\n"
+            "        reply = self._send(model, instructions, pseudonymized.text)\n"
+            "        if not self._record_sending(call, call_id, model, pseudonymized):\n"
+            "            self._fail(call, Reason.STORAGE_FAILED)\n",
+        ),
+        Mutant(
+            HOSTED,
+            "the audit row written without the sent text",
+            "                    sent_text=sent.text,\n",
+            "                    sent_text=None,\n",
+        ),
+        Mutant(
+            HOSTED,
+            "a failed audit write ignored",
+            "        if not self._record_sending(call, call_id, model, pseudonymized):\n"
+            "            self._fail(call, Reason.STORAGE_FAILED)\n",
+            "        self._record_sending(call, call_id, model, pseudonymized)\n",
+        ),
+        Mutant(
+            HOSTED,
+            "the sending row not committed before the send",
+            "            with user_transaction(self._sessions, call.owner) as db:\n"
+            "                record_hosted_call(\n"
+            "                    db,\n"
+            "                    call_id=call_id,\n",
+            "            with self._sessions() as db:\n"
+            "                db.execute(__import__('sqlalchemy').text(\"SELECT 1\"))\n"
+            "                record_hosted_call(\n"
+            "                    db,\n"
+            "                    call_id=call_id,\n",
+        ),
+        Mutant(
+            HOSTED,
+            "a failed write of a blocked attempt's row escapes instead of keeping its reason",
+            "        with suppress(Exception), user_transaction(self._sessions, call.owner) as db:\n"
+            "            record_hosted_call(\n",
+            "        with user_transaction(self._sessions, call.owner) as db:\n"
+            "            record_hosted_call(\n",
+        ),
+        Mutant(
+            HOSTED,
+            "the Tier 0 text sent instead of the Tier 1 text",
+            "        reply = self._send(model, instructions, pseudonymized.text)\n",
+            "        reply = self._send(model, instructions, text)\n",
+        ),
+        Mutant(
+            HOSTED,
+            "the personal context added to what is sent",
+            "        reply = self._send(model, instructions, pseudonymized.text)\n",
+            '        reply = self._send(model, instructions, pseudonymized.text + " " + context)\n',
+        ),
+        Mutant(
+            HOSTED,
+            "the reply not re-hydrated",
+            "        answer = rehydrate(reply.text, pseudonymized)\n",
+            "        answer = reply.text\n",
+        ),
+        Mutant(
+            HOSTED,
+            "a failed call recorded as sent",
+            "            self._finish(call, call_id, Outcome.PROVIDER_FAILED, None)\n",
+            "            self._finish(call, call_id, Outcome.SENT, None)\n",
+        ),
+        Mutant(
+            HOSTED,
+            "the error raised with the provider's exception as its cause",
+            "        except Exception:\n            return None\n\n    def _finish(",
+            "        except Exception as error:\n"
+            "            raise HostedUnavailableError(Reason.PROVIDER_FAILED) from error\n"
+            "\n    def _finish(",
+        ),
+        Mutant(
+            HOSTED,
+            "a transaction held open during the call",
+            "        reply = self._send(model, instructions, pseudonymized.text)\n",
+            "        with user_transaction(self._sessions, owner) as held:\n"
+            "            get_local_only(held, owner)\n"
+            "            reply = self._send(model, instructions, pseudonymized.text)\n",
+        ),
+        Mutant(
+            HOSTED,
+            "an empty reply accepted",
+            "        if not reply.text.strip():\n",
+            "        if False:\n",
+        ),
+        Mutant(
+            REPOSITORY,
+            "no settings row read as local-only off",
+            "    return True if found is None else found\n",
+            "    return False if found is None else found\n",
+        ),
+        Mutant(
+            REPOSITORY,
+            "audit pages cut on time alone, losing rows that share it",
+            "        query = query.where(tuple_(*order) < tuple_(*before))\n",
+            "        query = query.where(models.HostedCall.started_at < before[0])\n",
+        ),
+        Mutant(
+            HOSTED_MIGRATION,
+            "the app may delete audit rows",
+            '    op.execute(f"GRANT SELECT, INSERT ON hosted_calls TO {APP_ROLE}")\n',
+            '    op.execute(f"GRANT SELECT, INSERT, DELETE ON hosted_calls TO {APP_ROLE}")\n',
+        ),
+        Mutant(
+            HOSTED_MIGRATION,
+            "the app may rewrite the sent text",
+            '        "GRANT UPDATE (outcome, input_tokens, output_tokens, duration_ms) "\n',
+            '        "GRANT UPDATE (outcome, input_tokens, output_tokens, duration_ms, sent_text) "\n',
+        ),
+        Mutant(
+            HOSTED_MIGRATION,
+            "the new tables' policies lose their write check",
+            "        WITH CHECK (user_id = (SELECT current_app_user_id()))\n",
+            "        WITH CHECK (true)\n",
         ),
     ],
 }

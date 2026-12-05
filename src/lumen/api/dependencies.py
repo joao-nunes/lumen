@@ -30,6 +30,7 @@ class Container:
     app_sessions: sessionmaker[Session]  # lumen_app: user data through RLS
     auth_sessions: sessionmaker[Session]  # lumen_auth: users and the auth schema
     suggestions: SuggestionModel | None  # None: no local model configured
+    server_local_only: bool  # LOCAL_ONLY_MODE: no hosted calls for anyone (spec 012)
 
 
 @dataclass(frozen=True, slots=True)
