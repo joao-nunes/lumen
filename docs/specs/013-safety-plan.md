@@ -18,7 +18,7 @@ No model reads the plan in this spec, and none ever sends it anywhere: it is Tie
 - **The input safety gate, the safety workflow and the safety evaluation set** (spec 014). Here, the person opens the plan themselves.
 - **Orchestration and the output safety check** (spec 015).
 - **Version history** of the plan (Q5). There is one current plan.
-- **Application-level encryption** (Q7). The plan is protected like all user data, by row-level security; encryption for all user data is Milestone 9.
+- **Application-level encryption** (Q7). The plan is protected like all user data, by row-level security. `PROJECT.MD` §6.2 says the safety plan should be encrypted at the application level, but how is an open design question (§18, "Application-level encryption and key management") that no milestone owns yet; this spec doesn't settle it.
 - **Typed contacts** (Q8). Every section holds short free-text items.
 - **PDF export** (Q9). The page prints.
 - **Crisis resources outside Portugal.**
@@ -103,8 +103,8 @@ One implementation PR after this spec is approved: the table, the API, both page
 - **AC-5 (delete):** `DELETE` then `GET` returns the empty plan; the row is gone. `DELETE` with no plan is `204`.
 - **AC-6 (with the account):** deleting the `users` row removes the plan (`ON DELETE CASCADE`). Deleting an account is Milestone 9's work (spec 001's non-goals), as in spec 012 §2.4.
 - **AC-7 (help from anywhere):** every signed-in page has "Need help now?", and no signed-out page does. `/help` shows the four services, each with its name, every number from §2.2 written out in the test as visible text and as a `tel:` link, its hours, and "then press 4" for SNS 24; then the person's plan. When the plan's request fails, the services still show with the "couldn't be loaded" line. With `/auth/me` failing, the "couldn't be reached" screen shows the four services, and nothing of the person's plan (Q14). With `/auth/me` still pending, the loading screen shows the four services too; with the plan's request still pending, `/help` shows them above a loading line.
-- **AC-8 (numbers as links, text as text):** in items, `912 345 678`, `912-345-678`, `+351 213 544 545`, `00351 912 345 678`, `912.345.678`, `912345678`, `808 24 24 24`, `112` and `1411` become `tel:` links; `<b>Rita</b>` shows as those characters, not bold; `Room 1412` and `2025` stay plain text. Every item input has spellcheck off.
-- **AC-9 (the list goes stale):** with dates injected, a list checked on 2026-12-05 is fresh on 2027-06-05 and stale on 2027-06-06; one checked on 2027-08-31 is fresh on 2028-02-29 and stale on 2028-03-01. The live test calls the same function with the real date, in CI and in the daily job.
+- **AC-8 (numbers as links, text as text):** in items, `912 345 678`, `912-345-678`, `+351 213 544 545`, `00351 912 345 678`, `912.345.678`, `912345678`, `808 24 24 24`, `112` and `1411` become `tel:` links, each dialling the number with every separator removed and the prefix normalised to `+351`: `912-345-678`, `912.345.678`, `912345678` and `00351 912 345 678` all dial `tel:+351912345678`, `808 24 24 24` dials `tel:+351808242424`, and `112` and `1411` dial `tel:112` and `tel:1411`; `<b>Rita</b>` shows as those characters, not bold; `Room 1412` and `2025` stay plain text. Every item input has spellcheck off.
+- **AC-9 (the list goes stale):** with dates injected, a list checked on 2026-12-05 is fresh on 2027-06-05 and stale on 2027-06-06; one checked on 2027-08-31 is fresh on 2028-02-29 and stale on 2028-03-01; one checked on 2027-03-31 is fresh on 2027-09-30 and stale on 2027-10-01, which a fixed 182 days would get wrong. The live test calls the same function with the real date, in CI and in the daily job.
 - **AC-10 (stays where it's put):** a `PUT` with a marker string in an item, including a rejected one, leaves no trace of it in any log line, any error message, or any table other than `safety_plans`, as spec 010's AC-4.
 
 **Untested by justification:** the print stylesheet (CSS only; checked by printing the page once, recorded in §7); the wording itself, which the professional review covers.
@@ -125,6 +125,7 @@ A `safety` group in `make mutate`, because this is what a person sees in a crisi
 - the services missing from the "couldn't be reached" screen
 - the staleness check disabled, or stale one day early or one day late
 - items stored untrimmed
+- a number in an item linked to the wrong `tel:` target, such as keeping `00351` or the dots
 - six empty lists saved as a row instead of deleting the plan
 - the services missing from the loading screen, or from `/help` while the plan loads
 - spellcheck left on in an item input
@@ -145,7 +146,7 @@ A `safety` group in `make mutate`, because this is what a person sees in a crisi
 | Q4 | Which crisis resources, and who maintains them? | **A fixed, checked list in the code, always shown,** plus the person's own contacts in their plan. (owner, 2026-12-05) |
 | Q5 | One plan, or versions? | **One current plan,** edited in place and deletable. History can come later if therapy shows a need. (owner, 2026-12-05) |
 | Q6 | Where can the person reach it? | **A "Safety plan" header link, and "Need help now?" on every signed-in page,** opening the resources and the plan. Nothing when signed out. (owner, 2026-12-05) |
-| Q7 | Extra encryption at rest? | **Out of scope,** as for check-ins and personal context; Milestone 9 owns it for all user data. (owner, 2026-12-05) |
+| Q7 | Extra encryption at rest? | **Out of scope.** Application-level encryption is an open design question in `PROJECT.MD` §18, wider than this plan; §6.2's intent for the safety plan stands for when it's decided. (owner, 2026-12-05) |
 | Q8 | How structured is each section? | **A list of short free-text items,** with phone numbers shown as tap-to-call links. (owner, 2026-12-05) |
 | Q9 | Should the plan print? | **Yes, with a print stylesheet.** No PDF export. (owner, 2026-12-05) |
 | Q10 | Limits on the plan? | **At most 20 items per section and 300 characters per item.** Enough for a full plan; a bound stops a runaway paste or a malicious client from storing megabytes in one row. (owner, 2026-12-05) |
