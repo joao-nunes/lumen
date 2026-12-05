@@ -55,6 +55,7 @@ class HttpsServer:
 
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         ca.issue_cert("127.0.0.1").configure_cert(context)
         self.httpd.socket = context.wrap_socket(self.httpd.socket, server_side=True)
         self.base = f"https://127.0.0.1:{self.httpd.server_port}"
