@@ -79,6 +79,11 @@ describe("the Privacy page", () => {
     expect(box.checked).toBe(true);
 
     await userEvent.click(box);
+    // The provider's terms are shown before the person can allow anything (spec 012 §2.2).
+    expect(screen.getByRole("group", { name: "Allow hosted calls?" }).textContent).toContain(
+      "OpenAI may keep what is sent for up to 30 days to check for abuse, and its staff may " +
+        "review it if it is flagged. OpenAI doesn't use it to train its models.",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Allow hosted calls" }));
     expect(await screen.findByText("Saved")).toBeTruthy();
     expect(box.checked).toBe(false);

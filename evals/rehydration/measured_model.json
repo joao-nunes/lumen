@@ -1,0 +1,7 @@
+{
+  "model": "gpt-6-luna",
+  "prompt": "rehydration_v1",
+  "sha256": "162e6866b90dcceafbdd3c9236371cdf7a98d75e5c06f6da5cf04873a71f7e8e",
+  "split": "dev",
+  "run": "20261205T181725Z-dev-gpt-6-luna.jsonl"
+}

@@ -18,6 +18,7 @@ from enum import StrEnum
 from importlib.resources import files
 from typing import NoReturn, Protocol
 
+from pydantic import SecretStr
 from sqlalchemy.orm import Session, sessionmaker
 
 from lumen.db.repository import (
@@ -28,6 +29,8 @@ from lumen.db.repository import (
 )
 from lumen.db.scope import user_transaction
 from lumen.domain.hosted import Feature, Outcome
+from lumen.privacy.openai import OpenAIModel
+from lumen.privacy.provider import HostedModel, HostedReply, MalformedReplyError
 from lumen.privacy.redaction import (
     Pseudonymized,
     RedactionUnavailableError,
@@ -64,23 +67,25 @@ class HostedUnavailableError(Exception):
         return f"HostedUnavailableError({self.reason.value})"
 
 
-@dataclass(frozen=True, slots=True)
-class HostedReply:
-    text: str
-    input_tokens: int
-    output_tokens: int
+# The models whose placeholder replies were measured (spec 012 §2.5, evals/rehydration/). A
+# model that writes placeholders differently could break re-hydration, so no other is used.
+MEASURED_MODELS = frozenset({"gpt-6-luna"})
 
 
-class HostedModel(Protocol):
-    """A hosted model's client: the provider's in production, a fake in tests (§2.2)."""
+def hosted_model(
+    model: str, api_key: SecretStr | None, *, for_measurement: bool = False
+) -> HostedModel | None:
+    """The provider's client from the settings, or None when no key is set or the model wasn't
+    measured: either way the gateway blocks the call as `not_configured` (Q9).
 
-    @property
-    def provider(self) -> str: ...
-
-    @property
-    def model(self) -> str: ...
-
-    def complete(self, instructions: str, content: str) -> HostedReply: ...
+    This is how the rest of Lumen gets one: only this module imports the client (§2.2). Only
+    the measurement script passes `for_measurement`, to measure a model before it's listed (Q8).
+    """
+    if api_key is None or not api_key.get_secret_value():
+        return None
+    if model not in MEASURED_MODELS and not for_measurement:
+        return None
+    return OpenAIModel(model=model, api_key=api_key)
 
 
 class CallLog(Protocol):
@@ -172,9 +177,9 @@ class HostedGateway:
 
         # Step 4: send.
         reply = self._send(model, instructions, pseudonymized.text)
-        if reply is None:
-            self._finish(call, call_id, Outcome.PROVIDER_FAILED, None)
-            self._fail(call, Reason.PROVIDER_FAILED)
+        if isinstance(reply, Reason):
+            self._finish(call, call_id, Outcome(reply.value), None)
+            self._fail(call, reply)
         if not reply.text.strip():
             self._finish(call, call_id, Outcome.BAD_REPLY, reply)
             self._fail(call, Reason.BAD_REPLY)
@@ -223,12 +228,14 @@ class HostedGateway:
         return True
 
     @staticmethod
-    def _send(model: HostedModel, instructions: Instructions, content: str) -> HostedReply | None:
-        """The reply, or None for an error or a timeout: never retried, never another provider."""
+    def _send(model: HostedModel, instructions: Instructions, content: str) -> HostedReply | Reason:
+        """The reply, or why there's none: never retried, never another provider."""
         try:
             return model.complete(instructions.text, content)
+        except MalformedReplyError:
+            return Reason.BAD_REPLY
         except Exception:
-            return None
+            return Reason.PROVIDER_FAILED
 
     def _finish(
         self, call: "_Call", call_id: uuid.UUID, outcome: Outcome, reply: HostedReply | None

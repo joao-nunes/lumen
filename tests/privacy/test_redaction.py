@@ -217,10 +217,16 @@ def test_ac6b_dates_and_roles_in_the_context_dont_become_known_names() -> None:
 def test_ac7_rehydration_maps_back_only_the_placeholders_lumen_issued() -> None:
     result = pseudonymize(AC1_TEXT, AC1_FOUND)
 
-    answer = "Feedback from [PERSON_1] at [ORG_1] weighs on you; [PERSON_9] isn't mentioned."
+    # Variants stay as written: gpt-6-luna wrote none in 120 replies, so exact matching stays
+    # (spec 012 §2.5, Q11), and re-hydration never guesses.
+    answer = (
+        "Feedback from [PERSON_1] at [ORG_1] weighs on you; [PERSON_9] isn't mentioned, "
+        "nor Person 1, [person_1] or PERSON_1."
+    )
 
     assert rehydrate(answer, result) == (
-        "Feedback from Ana at Deloitte weighs on you; [PERSON_9] isn't mentioned."
+        "Feedback from Ana at Deloitte weighs on you; [PERSON_9] isn't mentioned, "
+        "nor Person 1, [person_1] or PERSON_1."
     )
 
 

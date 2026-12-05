@@ -66,6 +66,7 @@ DETECTOR = "src/lumen/privacy/ollama.py"
 REDACTION_EVALUATION = "src/lumen/privacy/evaluation.py"
 CLAUDE_SETTINGS = ".claude/settings.json"
 HOSTED = "src/lumen/privacy/hosted.py"
+OPENAI = "src/lumen/privacy/openai.py"
 HOSTED_MIGRATION = "migrations/versions/2026_12_05_1200-5e7a2c9d1f40_hosted_gateway.py"
 # The three checks of the hosted gateway's step 1, in their order (spec 012 §2.1).
 HOSTED_SERVER = (
@@ -2163,13 +2164,13 @@ GROUPS: dict[str, list[Mutant]] = {
         Mutant(
             HOSTED,
             "a failed call recorded as sent",
-            "            self._finish(call, call_id, Outcome.PROVIDER_FAILED, None)\n",
+            "            self._finish(call, call_id, Outcome(reply.value), None)\n",
             "            self._finish(call, call_id, Outcome.SENT, None)\n",
         ),
         Mutant(
             HOSTED,
             "the error raised with the provider's exception as its cause",
-            "        except Exception:\n            return None\n\n    def _finish(",
+            "        except Exception:\n            return Reason.PROVIDER_FAILED\n\n    def _finish(",
             "        except Exception as error:\n"
             "            raise HostedUnavailableError(Reason.PROVIDER_FAILED) from error\n"
             "\n    def _finish(",
@@ -2181,6 +2182,70 @@ GROUPS: dict[str, list[Mutant]] = {
             "        with user_transaction(self._sessions, owner) as held:\n"
             "            get_local_only(held, owner)\n"
             "            reply = self._send(model, instructions, pseudonymized.text)\n",
+        ),
+        Mutant(
+            HOSTED,
+            "a malformed reply recorded as a provider failure",
+            "        except MalformedReplyError:\n            return Reason.BAD_REPLY\n",
+            "",
+        ),
+        Mutant(
+            HOSTED,
+            "a model that wasn't measured used",
+            "    if model not in MEASURED_MODELS and not for_measurement:\n        return None\n",
+            "",
+        ),
+        Mutant(
+            "src/lumen/privacy/redaction.py",
+            "re-hydration guessing at variants",
+            "    return _PLACEHOLDER.sub(lambda m: pseudonymized.mapping.get(m[0], m[0]), reply)\n",
+            "    return re.sub(\n"
+            '        r"(?i)\\[(\\w+)_(\\d+)\\]",\n'
+            '        lambda m: pseudonymized.mapping.get(f"[{m[1].upper()}_{m[2]}]", m[0]),\n'
+            "        reply,\n"
+            "    )\n",
+        ),
+        Mutant(
+            OPENAI,
+            "redirects followed",
+            "                follow_redirects=False,\n",
+            "                follow_redirects=True,\n",
+        ),
+        Mutant(
+            OPENAI,
+            "proxy settings used",
+            "                trust_env=False,\n",
+            "                trust_env=True,\n",
+        ),
+        Mutant(
+            OPENAI,
+            "http:// allowed",
+            '        if urlsplit(url).scheme != "https":\n',
+            '        if urlsplit(url).scheme not in ("http", "https"):\n',
+        ),
+        Mutant(
+            OPENAI,
+            "certificates not verified",
+            "trusted if trusted is not None else True\n",
+            "False\n",
+        ),
+        Mutant(
+            OPENAI,
+            "the exchange stored by OpenAI",
+            '            "store": False,\n',
+            '            "store": True,\n',
+        ),
+        Mutant(
+            OPENAI,
+            "the provider's error text in the exception",
+            "        if not answered:\n            raise ProviderError\n",
+            "        if not answered:\n            raise RuntimeError(response.text)\n",
+        ),
+        Mutant(
+            OPENAI,
+            "a reply cut off at the cap accepted",
+            ' or finished != "stop"',
+            "",
         ),
         Mutant(
             HOSTED,

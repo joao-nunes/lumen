@@ -332,6 +332,16 @@ Redaction (spec 011) has its own prompt and measurement, in `lumen.privacy`, and
 4. The installed Ollama refuses structured output, so the prompt alone asks for the JSON, and the redactor's parser fails closed on anything else, including a reply in a code block. A change in layout can bring code blocks back, so check the dev run for failed entries.
 5. Commit the prompt, then run `make eval-redaction MODEL=x SPLIT=test` once. It updates `measured_prompt.json` only if every language meets every bar. Commit that file with the results, and report them whether or not the bars are met.
 
+### Change the hosted model
+
+The gateway uses only models whose placeholder replies were measured (spec 012 §2.5, Q16): `MEASURED_MODELS` in `lumen.privacy.hosted`. Any other `HOSTED_MODEL` is blocked as `not_configured`. To change the model, or the measurement prompt `src/lumen/privacy/prompts/rehydration_vN.txt`:
+
+1. **Check the provider's data terms again** and record them in the spec (§2.2), before sending anything.
+2. Set `HOSTED_MODEL` in `.env`, and run `make eval-rehydration`. It needs `HOSTED_API_KEY`, Ollama and the database. It sends the redaction set's synthetic dev entries, and refuses to start unless even the worst case costs less than `BUDGET_USD` in `scripts/eval_rehydration.py`. Check the model's price before trusting that guard.
+3. It saves each entry's output in `evals/rehydration/runs/` (not committed), and writes `evals/rehydration/measured_model.json` only if every entry got a reply.
+4. If any variant appears, the re-hydration rule changes as spec 012 Q11 says: accept only the variants seen, only for issued placeholders, each with a test.
+5. Add the model to `MEASURED_MODELS`, change the default `hosted_model` in `lumen.config` if it's the new default, and commit the record. `tests/privacy/test_rehydration_measured.py` fails until all three agree.
+
 ### Change the frontend
 
 - **Types** come from the backend: `make schema` after any API change.
