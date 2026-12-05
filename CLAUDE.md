@@ -16,6 +16,7 @@ make e2e                           # AC-9 in Chromium on :8001, against the test
 make mutate [GROUPS="auth rls"]    # mutation check; recreates lumen_test
 make eval-extraction MODEL=x       # measure a local model (spec 006); needs Ollama running
 make eval-redaction MODEL=x        # measure redaction with a local model (spec 011)
+make eval-rehydration              # how the hosted model writes placeholders back (spec 012); sends synthetic text, costs money
 make dev                           # API on :8000, Vite on http://localhost:5173
 make run                           # FastAPI serves the built frontend at http://localhost:8000
 make schema                        # regenerate web/src/api/schema.d.ts after changing the API

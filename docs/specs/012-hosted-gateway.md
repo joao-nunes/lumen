@@ -67,6 +67,14 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
 - **The client uses `httpx2`** rather than OpenAI's SDK (Q4): it's already Lumen's HTTP client, and these controls are then visible in one place and tested the same way as the local model's.
 - **The provider's terms on keeping and training on API data** are checked and recorded in this spec before PR 2 sends anything, even synthetic text (Q1).
 
+**OpenAI's terms, as checked on 2026-12-05** (before anything was sent; the owner accepted them for PR 2 and for the Privacy page's wording):
+- **No training by default.** "As of March 1, 2023, data sent to the OpenAI API is not used to train or improve OpenAI models (unless you explicitly opt in to share data with us)" ([Data controls](https://developers.openai.com/api/docs/guides/your-data); [Enterprise privacy](https://openai.com/enterprise-privacy/), updated 2026-01-08). The opt-in is through feedback mechanisms, which Lumen never uses.
+- **Abuse-monitoring logs for up to 30 days, on every endpoint:** "retained for up to 30 days, unless longer retention is required by law, or is reasonably necessary to protect our services or any third party from harm" (Data controls). Access is limited to authorized employees and "specialized third-party contractors … solely to review for abuse and misuse" (Enterprise privacy), and content may run through automated safety classifiers.
+- **Stored application state depends on the endpoint.** The Responses API keeps it for 30 days by default; Chat Completions is listed with none, apart from short-lived audio output and prompt-cache exceptions (Data controls). **So Lumen uses Chat Completions and sends `"store": false` on every call.**
+- **Zero data retention needs OpenAI's prior approval** through its sales team, for a qualifying use case. It isn't available to a personal project, so it isn't assumed.
+- **Not confirmed:** a third-party report that OpenAI requires 30-day retention for its most capable models even under zero retention. OpenAI's pages don't say it, and `gpt-6-luna` isn't named; they reserve the right to make specific models ineligible for zero retention for specific customers, with notice ([Zero data retention for frontier models](https://openai.com/index/offering-zero-data-retention-for-frontier-models), 2026-08-19). It doesn't change Lumen's position, since Lumen has no zero retention to lose.
+- **What it means for Lumen:** Tier 1 text, redacted but still about feelings and health, may be kept by OpenAI for up to 30 days and reviewed if flagged for abuse; it isn't used for training. The pseudonym map and re-hydration never leave the machine. The Privacy page says this before a person turns local-only off. A change in these terms is a reason to check them again before the next measured run.
+
 ### 2.3 Local-only mode
 
 - **Two switches,** both checked on every call:
@@ -216,6 +224,56 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 - **"A failed write of a blocked row raised as `storage_failed`"** became the realistic version of that bug: the write's failure isn't suppressed, so the database's error escapes instead of the original reason. AC-8c catches it.
 - **Fault injection found a gap:** holding a transaction open during the hosted call passed every test, although §2.1 forbids it, because a slow call would hold a pooled connection for up to a minute. AC-1's test now counts `lumen_app` connections inside a transaction on the test database while the fake model answers, and that fault is the 23rd mutant.
 - **One-off faults that showed nothing wrong:** 40 calls for one person from 8 threads gave 40 `sent` rows and the same reply; 30 failed calls in a row left no connection checked out of the pool. The gateway keeps no state between calls, so these aren't kept as tests.
+
+### PR 2: the provider
+
+**Decided with the owner during implementation (2026-12-05)**
+- **Q13, invented and variant placeholders:** a placeholder whose type and number were never issued is *invented*, in any form (`[PERSON_9]` or `Person 9`): it stands for nothing. A *variant* is only another form of an issued placeholder. `GLOSSARY.md` defines both, with *exact* and *dropped*.
+- **Q14, dropped placeholders** are reported, with no bar and no rule: the prompt lets a reply leave one out.
+- **Q15, a reply cut off at the token cap is a `bad_reply`,** as is a refusal with no text. The person gets nothing rather than half a sentence.
+- **Q16, only measured models:** the gateway's `MEASURED_MODELS` lists the models whose placeholder replies were measured, and `hosted_model` returns no client for any other, so a `HOSTED_MODEL` in `.env` that wasn't measured can't be used. The test in §2.5 covers the default in the code; this covers `.env`.
+- **Q17, the measurement's way in:** only `scripts/eval_rehydration.py` passes `for_measurement=True`, to measure a model before it's listed. A test checks that `MEASURED_MODELS`, the default `HOSTED_MODEL` and `evals/rehydration/measured_model.json` agree, and that the measurement prompt hasn't changed since.
+- **Q18, an unmeasured model is `not_configured`,** like a missing key: no usable hosted model is set up. No migration.
+- **Q19, the run file stays local** (`evals/rehydration/runs/`, gitignored), as the redaction runs do. This spec holds the counts and every non-exact form, word for word.
+- **Q20, a $1 hard cap on the run,** enforced in the script (below). The owner has $20 on the account.
+- **Q21, `GLOSSARY.md`** is added at the root, for the privacy vocabulary specs 011 and 012 share.
+
+**Decided in the code**
+- **Chat Completions with `"store": false`,** not the Responses API, so OpenAI keeps no application state (§2.2's terms). Each call sets `max_completion_tokens` to 1,024, reasoning included, which caps what one call can cost.
+- **The types the gateway and the client share** (`HostedReply`, `HostedModel`, `MalformedReplyError`, the token cap) live in `lumen.privacy.provider`, so neither imports the other the wrong way round. The gateway builds the client through `hosted_model`, so `lumen.privacy.hosted` stays its only importer, and AC-12b now has something to watch.
+- **A reply that breaks OpenAI's documented shape raises `MalformedReplyError`, which the gateway records as `bad_reply`;** any other failure is `provider_failed`. The shape: a first choice with string content and `finish_reason` `"stop"`, and non-negative integer token counts (a `true` isn't a count).
+- **The client's errors carry no message and no cause or context,** as the gateway's do: they're raised outside the `except` block, because a provider's error can echo the request, key included.
+- **TLS is verified against the system's certificates,** through `httpx2`'s `truststore`. The tests use `trustme`, a new dev dependency, for a test CA and a local HTTPS server.
+- **The Privacy page names OpenAI** and says, before a person can allow hosted calls, that what is sent may be kept for up to 30 days and reviewed if flagged, and isn't used for training.
+- **The measurement prompt is `src/lumen/privacy/prompts/rehydration_v1.txt`.** Its four examples are invented and use placeholders only; three were rewritten because their sentence frames came close to dev entries (en-dev-10, pt-dev-02) or used a phrase from a held-out entry (mixed-test-16). It isn't a shipped prompt: features bring their own.
+- **The run's spending guard:** it refuses to start unless the worst case (every reply using its whole cap, at ten times gpt-6-luna's listed price of $0.10 and $0.50 per million tokens in and out) is under $1, and stops if what it has spent reaches $1. The listed price comes from third-party listings; OpenAI's own pricing page showed no figure when checked.
+- **The run uses the test database as `lumen_app`, under RLS,** with a test user created and deleted by the owner role, and stops after the first call if the provider fails, since the rest would too.
+
+**Mutation check and fault injection**
+- **`make mutate GROUPS=hosted`: 31 of 31 caught,** with 8 new mutants: a malformed reply recorded as a provider failure, redirects followed, proxy settings used, `http://` allowed, certificates not verified, the exchange stored by OpenAI, the provider's error text in the exception, and a reply cut off at the cap accepted.
+- **Two more mutants, added after the measurement and checked one by one against the privacy tests:** a model that wasn't measured used, and re-hydration guessing at variants. Both are caught.
+- **The review of fa26b56 found two gaps, now closed:**
+  - **TLS verification on the production path wasn't tested.** Every test passed its own CA, so changing only the default to "don't verify" passed every test. A test now builds the client as production does, with no CA passed in, and checks that the test server's certificate is refused before any request arrives. "Certificates not verified by default" is the 34th mutant.
+  - **The proxy test could pass without proving anything** when `NO_PROXY` exempts the test server. With `NO_PROXY=127.0.0.1` and the client using proxy settings, the old test passed; the test now clears `NO_PROXY`, and it fails.
+
+**The re-hydration measurement (AC-16)**
+
+Run `20261205T181725Z-dev-gpt-6-luna.jsonl`, on 2026-12-05: the 120 dev entries of the redaction set, redacted by `gemma4:26b` with redaction_v4 and sent through the gateway's real path to `gpt-6-luna` with `rehydration_v1` (sha256 `162e6866…`).
+
+| | en | pt | mixed | all |
+|---|---|---|---|---|
+| placeholders issued | 103 | 108 | 103 | **314** |
+| exact placeholders written (occurrences) | 68 | 72 | 74 | **214** |
+| variants | 0 | 0 | 0 | **0** |
+| invented placeholders | 0 | 0 | 0 | **0** |
+| dropped placeholders | 35 | 37 | 31 | **103** |
+| other bracketed text | 0 | 0 | 0 | **0** |
+
+- **Every call succeeded:** 120 replies, 120 `sent` events and 120 `sent` audit rows; no reply was cut off (the longest used 461 of 1,024 tokens). 96,004 tokens in and 17,519 out: about $0.02 at the listed price.
+- **Checked by hand beyond the counter:** with the exact placeholders taken out, no reply holds a bracket, a `_` before a number, or a type word in English or Portuguese followed by a number (such as `Pessoa 1` or `place 2`). So no translated or spelled-out form slipped past the counter.
+- **Dropped placeholders are expected,** since the prompt lets a reply leave one out (Q14). 8 replies mention none of theirs, which the rule doesn't need to handle: nothing is left to put back.
+- **The rule (Q11): exact matching stays.** No variant appeared, so re-hydration maps back only placeholders written exactly as issued, and leaves anything else as written. Spec 011's re-hydration test now also pins that `Person 1`, `[person_1]` and `PERSON_1` stay as written, and a mutant that maps variants back is caught.
+- **The record** is `evals/rehydration/measured_model.json`: the model, the prompt and its hash, and the run. `gpt-6-luna` is the only entry in `MEASURED_MODELS`.
 
 ## 8. Open questions
 

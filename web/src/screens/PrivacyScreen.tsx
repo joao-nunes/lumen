@@ -93,7 +93,11 @@ function LocalOnlySwitch({ saved }: { saved: PrivacySettings }) {
         <div className={styles.confirm} role="group" aria-label="Allow hosted calls?">
           <p>
             With local-only mode off, features may send text with names replaced to a hosted AI
-            model. Each time, what was sent is recorded below.
+            model, OpenAI&apos;s. Each time, what was sent is recorded below.
+          </p>
+          <p>
+            OpenAI may keep what is sent for up to 30 days to check for abuse, and its staff may
+            review it if it is flagged. OpenAI doesn&apos;t use it to train its models.
           </p>
           <div className={styles.actions}>
             <button

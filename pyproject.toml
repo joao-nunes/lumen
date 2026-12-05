@@ -68,6 +68,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
     "scipy-stubs>=1.18.1.1",
+    "trustme>=1.2.1",
 ]
 
 [tool.coverage.run]
