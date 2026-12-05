@@ -146,15 +146,18 @@ A baseline smell is **Consider** by default. It is a **should fix** when it meet
 trigger, with the evidence the trigger asks for, and both limits.
 
 Triggers:
-- **It hides a failure mode:** name a concrete, plausible input, state or next change that would
-  then fail silently or in the wrong place. For example, two enums matched by their string values,
-  where a new value in one would raise after the audit row is written.
+- **It hides a failure mode:** name an input or state the code can reach today, or a next change
+  the spec or `PROJECT.MD`'s milestones name, and the line where it would then fail silently or
+  in the wrong place. A change nobody has planned, such as "someone might add a value", isn't
+  evidence. For example, two enums matched by their string values, where the next milestone's
+  spec adds a value to one, and the line that would raise after the audit row is written.
 - **It will get worse with every caller:** name the next caller from the spec or `PROJECT.MD`'s
   milestones, not a hypothetical one. For example, duplicated logic that the next milestone's
   first caller would copy a third time.
 - **It hides what security- or privacy-critical code does:** the code behind the invariants in
   Pass 2 item 1, such as auth, RLS, Tier 0 handling, the hosted gateway and its client, and
-  migrations, where a reader who misreads it would miss a breach.
+  migrations. Name the invariant, and the hunk whose misreading would hide a breach of it, and
+  say what that misreading is. "Hard to read" alone isn't evidence.
 
 Limits:
 - **This change introduced or worsened it.** A smell that was already there stays Consider.
