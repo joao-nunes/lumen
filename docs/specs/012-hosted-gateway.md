@@ -1,6 +1,6 @@
 # Spec 012: Hosted gateway, audit log and local-only mode
 
-**Status:** Draft. The owner decided Q1 (§6). Open questions Q2–Q11 (§8) are for the owner.
+**Status:** Draft. The owner decided Q1–Q11 (§6) and the second review's should-fix items 1 and 2.
 **Builds on:** spec 011 (redaction), spec 010 (personal context), spec 005 (logging). This completes Milestone 3 apart from embeddings.
 
 ## 1. Goal
@@ -23,7 +23,7 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
 - **Embeddings and pgvector,** still waiting for journal entries (Milestone 5).
 - **Spending limits** (Q10). Token counts are recorded, nothing is capped.
 
-## 2. Proposed decisions
+## 2. Decisions
 
 ### 2.1 The gateway is the only way out
 
@@ -39,10 +39,10 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
 - **The order of one call:**
   1. Read local-only mode, from the server's settings and then from the person's settings, fresh on every call. If it's on, or no API key is set, write a final audit row with that outcome and stop.
   2. Redact the text. The last check from spec 011 §2.2 runs inside `pseudonymize`. If redaction fails, write a final audit row with outcome `redaction_unavailable` and stop.
-  3. Write the audit row with outcome `sending`, the Tier 1 text, the Tier 2 numbers and the placeholder counts (§2.4). **No audit, no call:** if the row can't be written, nothing is sent. So whatever leaves the machine is already recorded, word for word.
+  3. Write the audit row with outcome `sending`, the Tier 1 text, the Tier 2 numbers and the placeholder counts (§2.4), and **commit it in its own transaction.** **No audit, no call:** if the row can't be written or committed, nothing is sent. So whatever leaves the machine is already recorded, word for word, and no rollback later can remove that record. No transaction stays open during the call, so no database connection is held for up to 60 seconds.
   4. Send it to the hosted client (§2.2).
   5. Re-hydrate the reply. Only placeholders the gateway issued are mapped back; how tolerant this is gets decided in PR 2 (§2.5).
-  6. Update the audit row with the outcome, the token counts and the duration. If this update fails, the person still gets the reply, because the text that left is already recorded; the row stays `sending`.
+  6. Update the audit row with the outcome, the token counts and the duration, **in a new transaction.** If this update fails, the person still gets the reply, because the text that left is already recorded; the row stays `sending`.
 - **It fails closed, every way.** Every failure raises `HostedUnavailableError` with a reason, an enum:
   - `local_only` and `not_configured` (step 1);
   - `redaction_unavailable` (step 2);
@@ -50,7 +50,7 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
   - `provider_failed`: a provider error or timeout;
   - `bad_reply`: a reply with no text, or one that doesn't match the provider's documented shape.
 
-  The audit row records the same reason, except for `storage_failed`, when the database may not be able to take it. The error holds no message text and is raised with no `__cause__` or `__context__`, as spec 011 does for `RedactionUnavailableError`, because a provider's exception can quote the request. The gateway never retries, never falls back to another provider, and never sends the text unredacted. The feature then tells the person why, as spec 011 §2.3 promised.
+  The audit row records the same reason, **except `storage_failed`, which writes no row:** the database is what failed, so the gateway doesn't try it again. Nothing has been sent at that point (steps 1–3), so there's nothing that left the machine to record. The `hosted_call` event in `EventLog` still records the outcome (§2.4). The error holds no message text and is raised with no `__cause__` or `__context__`, as spec 011 does for `RedactionUnavailableError`, because a provider's exception can quote the request. The gateway never retries, never falls back to another provider, and never sends the text unredacted. The feature then tells the person why, as spec 011 §2.3 promised.
 
 ### 2.2 The hosted client
 
@@ -79,7 +79,7 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
 
 - **A new table `hosted_calls`,** with forced RLS and a `user_isolation` policy like every user-data table. **`lumen_app` can't rewrite or delete the record:** it gets `SELECT` and `INSERT`, and `UPDATE` only on `outcome`, `input_tokens`, `output_tokens` and `duration_ms`. There's no `DELETE`; rows go only with the account. A row holds:
   - `id`, `user_id`, `started_at` (UTC);
-  - `feature` and `outcome` (both enums; the outcome is `sending`, `sent`, or one of the reasons in §2.1);
+  - `feature` and `outcome` (both enums; the outcome is `sending`, `sent`, or one of the reasons in §2.1 other than `storage_failed`, which never reaches the table);
   - `provider` and `model`;
   - the placeholder counts per type, such as `{"PERSON": 2, "ORG": 1}`;
   - `input_tokens`, `output_tokens` and `duration_ms`, when known;
@@ -88,7 +88,7 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
 - **A row is written before anything is sent,** with the text, and updated afterwards (§2.1). A crash in between leaves `sending`, which is honest: the text may or may not have reached the provider, and the row shows exactly what it was. Blocked attempts (`local_only`, `not_configured`, `redaction_unavailable`) are written once, as final rows, with no text.
 - **Rows are kept until the account is deleted** (Q9), through `ON DELETE CASCADE`. Exporting and deleting them is Milestone 9's export and delete work.
 - **The person can read it:** `GET /api/hosted-calls` returns their rows, newest first, 50 at a time, ordered by `(started_at, id)` so rows with the same time are never skipped or repeated. Each page gives an opaque `next` cursor for the following one. Times are UTC, in ISO 8601. The Privacy page lists them with the time, the feature, the outcome and the text sent.
-- **`EventLog`** gets one allowlisted event, `hosted_call`, with the feature, the outcome and the duration. No user ID, no text, no token counts (CLAUDE.md "Logging").
+- **`EventLog`** gets one allowlisted event, `hosted_call`, with the feature, the outcome and the duration, for every call, `storage_failed` included. No user ID, no text, no token counts (CLAUDE.md "Logging").
 
 ### 2.5 Re-hydration tolerance (PR 2)
 
@@ -117,7 +117,8 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 - **AC-5 (a new person):** `GET /api/settings/privacy` for a new person returns `{"local_only": true, ...}` (per Q5).
 - **AC-6 (redaction unavailable):** with the detector failing, the call raises `HostedUnavailableError(redaction_unavailable)`, nothing is sent, and the audit row says so.
 - **AC-7 (provider failure):** with the fake model timing out, the call raises `HostedUnavailableError(provider_failed)`, and the audit row has that outcome, the `sent_text` and a duration. With the fake returning a reply with no text, the reason is `bad_reply`. In both cases the error's message is empty and it has no `__cause__` or `__context__`.
-- **AC-8 (no audit, no call):** with an audit log that fails to write the `sending` row, nothing is sent and the call raises `HostedUnavailableError(storage_failed)`.
+- **AC-8 (no audit, no call):** with an audit log that fails to write the `sending` row, nothing is sent and the call raises `HostedUnavailableError(storage_failed)`. The same happens when reading the person's settings fails: nothing is sent, no audit row is written, and `EventLog` has one `hosted_call` event with outcome `storage_failed`.
+- **AC-8b (the record survives the call):** with the real test database, the `sending` row is committed and visible from a separate connection while the fake model is still answering. When the fake then fails and the request's later work rolls back, the row is still there.
 - **AC-9 (personal context):** with a saved context naming Rosa, and a detector that misses her in the text, *"Rosa called."* is sent as *"[PERSON_1] called."*, and no word of the context is in what the fake receives.
 - **AC-10 (RLS and grants):** another user can't read or change `user_settings` or `hosted_calls` rows, even as `lumen_app` with no filter, and both tables are in the test that every user-owned table is protected. As `lumen_app`, a person can't delete their own `hosted_calls` rows or change their `sent_text`.
 - **AC-11 (the audit API):** a person's `GET /api/hosted-calls` returns only their rows, newest first, 50 per page, with `sent_text`. With 51 rows, two of them sharing the same `started_at` across the page boundary, the two pages together hold each row exactly once. Another user's rows never appear.
@@ -139,6 +140,8 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 - the person's local-only check removed or inverted, or the server's switch ignored
 - local-only read once and cached
 - the audit row written after sending, written without `sent_text`, or a failed write ignored
+- the `sending` row and its update in one transaction, so the row isn't committed before the send
+- a row written for `storage_failed`
 - the Tier 0 text sent instead of the Tier 1 text
 - the personal context added to what is sent
 - the reply not re-hydrated
@@ -159,8 +162,17 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 | # | Question | Decision |
 |---|---|---|
 | Q1 | Which hosted provider and model? | **OpenAI, with `gpt-6-luna`** (owner, 2026-12-05). It sits behind the `HostedModel` protocol, so it can change. Before PR 2 sends anything, even synthetic text, OpenAI's API terms on keeping data and training on it are checked and recorded here (§2.2). |
+| Q2 | Ship the gateway with no feature calling it? | **Yes.** The first real caller is Milestone 4's orchestration. A demo feature now would be designed twice. PR 2's measurement exercises the real path end to end. (owner accepted, 2026-12-05) |
+| Q3 | Does the gateway redact, or do callers pass already-redacted text? | **The gateway redacts.** No caller can forget it or pass the wrong text, and the pseudonym map lives exactly one call. (owner accepted, 2026-12-05) |
+| Q4 | OpenAI's SDK, or `httpx2`? | **`httpx2`:** the same client and the same tested controls as the local model, and no new dependency. (owner accepted, 2026-12-05) |
+| Q5 | Is local-only on for a new person? | **Yes.** Nothing leaves the machine until the person turns it off, after reading what leaves. This matches "full privacy" as the safe default. (owner accepted, 2026-12-05) |
+| Q6 | Where do the switch and the audit log live in the web app? | **A "Privacy" page in the header,** next to Check-in, Overview and Personal context. Both are about what leaves the machine, so they belong together. (owner accepted, 2026-12-05) |
+| Q7 | What does an audit row keep of the content? | **The Tier 1 text exactly as sent,** and the Tier 2 numbers. An audit that can't show what left isn't much of an audit. It's already redacted, stays on this machine under RLS, and is deleted with the account. Not the reply, the original text or the map. The alternative is counts only, which protects more but shows less. (owner accepted, 2026-12-05) |
+| Q8 | One call per exchange for now? | **Yes.** A conversation that keeps placeholders stable across turns is designed with the first conversational feature (Milestone 5). (owner accepted, 2026-12-05) |
+| Q9 | How long are audit rows kept? | **Until the account is deleted.** It's the person's record. Export and delete come with Milestone 9. (owner accepted, 2026-12-05) |
+| Q10 | Any spending limit? | **Not in this spec.** Token counts are recorded per call, so a limit can be added later with real figures behind it. (owner accepted, 2026-12-05) |
+| Q11 | When are placeholder variants rare enough to keep exact matching? | **When no variant appears in the run.** The dev split has 120 entries with 303 identifiers, so a 1% threshold would hinge on about three placeholders in a few replies: a threshold that small is noise. Any variant seen gets a rule, limited to issued placeholders, and a test with that exact form. (owner accepted, 2026-12-05) |
 
-The rest are open: see §8.
 
 ## 7. Added during implementation (for review)
 
@@ -168,15 +180,4 @@ Nothing yet.
 
 ## 8. Open questions
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q2 | Ship the gateway with no feature calling it? | **Yes.** The first real caller is Milestone 4's orchestration. A demo feature now would be designed twice. PR 2's measurement exercises the real path end to end. |
-| Q3 | Does the gateway redact, or do callers pass already-redacted text? | **The gateway redacts.** No caller can forget it or pass the wrong text, and the pseudonym map lives exactly one call. |
-| Q4 | The provider's SDK, or `httpx2`? | **`httpx2`:** the same client and the same tested controls as the local model, and no new dependency. |
-| Q5 | Is local-only on for a new person? | **Yes.** Nothing leaves the machine until the person turns it off, after reading what leaves. This matches "full privacy" as the safe default. |
-| Q6 | Where do the switch and the audit log live in the web app? | **A "Privacy" page in the header,** next to Check-in, Overview and Personal context. Both are about what leaves the machine, so they belong together. |
-| Q7 | What does an audit row keep of the content? | **The Tier 1 text exactly as sent,** and the Tier 2 numbers. An audit that can't show what left isn't much of an audit. It's already redacted, stays on this machine under RLS, and is deleted with the account. Not the reply, the original text or the map. The alternative is counts only, which protects more but shows less. |
-| Q8 | One call per exchange for now? | **Yes.** A conversation that keeps placeholders stable across turns is designed with the first conversational feature (Milestone 5). |
-| Q9 | How long are audit rows kept? | **Until the account is deleted.** It's the person's record. Export and delete come with Milestone 9. |
-| Q10 | Any spending limit? | **Not in this spec.** Token counts are recorded per call, so a limit can be added later with real figures behind it. |
-| Q11 | When are placeholder variants rare enough to keep exact matching? | **When no variant appears in the run.** The dev split has 120 entries with 303 identifiers, so a 1% threshold would hinge on about three placeholders in a few replies: a threshold that small is noise. Any variant seen gets a rule, limited to issued placeholders, and a test with that exact form. |
+None: the owner decided Q1–Q11 (§6).
