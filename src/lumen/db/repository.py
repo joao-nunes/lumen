@@ -6,15 +6,16 @@ application-level filter stays as defence in depth.
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from lumen.db import models
 from lumen.domain.checkin import Checkin
+from lumen.domain.hosted import Feature, Outcome
 from lumen.domain.observation import Observation
 
 
@@ -184,3 +185,88 @@ def save_context(session: Session, user_id: uuid.UUID, value: str, now: datetime
             set_={"text": stmt.excluded.text, "updated_at": stmt.excluded.updated_at},
         )
     )
+
+
+def get_local_only(session: Session, user_id: uuid.UUID) -> bool:
+    """Whether the person keeps everything on this machine (spec 012). No row means yes (Q5)."""
+    found = session.scalar(
+        select(models.UserSettings.local_only).where(models.UserSettings.user_id == user_id)
+    )
+    return True if found is None else found
+
+
+def set_local_only(session: Session, user_id: uuid.UUID, value: bool, now: datetime) -> None:
+    stmt = insert(models.UserSettings).values(user_id=user_id, local_only=value, updated_at=now)
+    session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["user_id"],
+            set_={"local_only": stmt.excluded.local_only, "updated_at": stmt.excluded.updated_at},
+        )
+    )
+
+
+def record_hosted_call(
+    session: Session,
+    *,
+    call_id: uuid.UUID,
+    user_id: uuid.UUID,
+    started_at: datetime,
+    feature: Feature,
+    outcome: Outcome,
+    provider: str | None = None,
+    model: str | None = None,
+    placeholder_counts: Mapping[str, int] | None = None,
+    sent_text: str | None = None,
+) -> None:
+    """Writes an audit row (spec 012 §2.4): a blocked attempt, or a call about to be sent."""
+    # No RETURNING: the app needs nothing back, and the row is the record, not a cache.
+    session.execute(
+        insert(models.HostedCall).values(
+            id=call_id,
+            user_id=user_id,
+            started_at=started_at,
+            feature=feature.value,
+            outcome=outcome.value,
+            provider=provider,
+            model=model,
+            placeholder_counts=dict(placeholder_counts or {}),
+            sent_text=sent_text,
+        )
+    )
+
+
+def finish_hosted_call(
+    session: Session,
+    call_id: uuid.UUID,
+    *,
+    outcome: Outcome,
+    input_tokens: int | None,
+    output_tokens: int | None,
+    duration_ms: int,
+) -> None:
+    """Records how a sent call ended: the only change the app may make to an audit row."""
+    session.execute(
+        update(models.HostedCall)
+        .where(models.HostedCall.id == call_id)
+        .values(
+            outcome=outcome.value,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            duration_ms=duration_ms,
+        )
+    )
+
+
+def hosted_calls_page(
+    session: Session,
+    user_id: uuid.UUID,
+    *,
+    before: tuple[datetime, uuid.UUID] | None,
+    limit: int,
+) -> list[models.HostedCall]:
+    """The person's audit rows, newest first, strictly before `before` in (started_at, id)."""
+    order = (models.HostedCall.started_at, models.HostedCall.id)
+    query = select(models.HostedCall).where(models.HostedCall.user_id == user_id)
+    if before is not None:
+        query = query.where(tuple_(*order) < tuple_(*before))
+    return list(session.scalars(query.order_by(*(c.desc() for c in order)).limit(limit)))

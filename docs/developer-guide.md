@@ -132,6 +132,9 @@ Everything except register, login and logout needs a session. `PUT` and the pass
 | `GET /api/overview?end={date}` | `200` | See below. `end` is required and has no limit, so future dates work. |
 | `GET /api/context` | `200` | `{"text": "..."}`, the person's personal context, or `""` (spec 010). |
 | `PUT /api/context` | `200` | `{"text": "..."}`, trimmed, at most 750 characters. Empty text deletes it. |
+| `GET /api/settings/privacy` | `200` | `{"local_only": true, "server_local_only": false}` (spec 012). A new person is local-only. |
+| `PUT /api/settings/privacy` | `200` | `{"local_only": false}`, a JSON boolean. Saved even when the server forces local-only. |
+| `GET /api/hosted-calls?cursor=...` | `200` | `{"calls": [...], "next": "..."}`: the person's audit log, newest first, 50 per page. Pass `next` back as `cursor`; it's `null` on the last page. |
 
 ### Contracts
 
@@ -146,6 +149,12 @@ Everything except register, login and logout needs a session. `PUT` and the pass
 
 **Personal context**
 - Tier 0, like a free-text note, but saved: the person writes it so it can be kept. Only the local model may see it, never a hosted one, and it's never logged.
+
+**Local-only mode and the audit log** (spec 012)
+- A hosted call happens only when the server's `LOCAL_ONLY_MODE` is off and the person has turned local-only off. Both are read fresh on every call.
+- Each audit row has `id`, `started_at` (UTC), `feature`, `outcome`, `model` and `sent_text`. A blocked attempt (`local_only`, `not_configured`, `redaction_unavailable`) has no `model` and no `sent_text`, because nothing left. `sending` means the call never recorded its end, so the text may or may not have reached the provider.
+- `sent_text` is the Tier 1 text exactly as sent. The original text, the reply and the pseudonym map are never stored.
+- Nothing calls the gateway yet: the first caller arrives with Milestone 4.
 
 **Overview**
 - **Statistics use asked scores only:** daily means, the 7-day average, change, trend, and any future correlation. Volunteered scores lean towards days that stood out, so statistics on them would be biased (spec 008 §2.4).
@@ -182,6 +191,7 @@ Every failure from the app has this shape.
 | 422 | `weak_password` | Registration or password change |
 | 422 | `missing_core_dimension`, `unknown_dimension`, `invalid_score`, `invalid_tag`, `too_many_tags`, `date_out_of_range` | Check-in rules |
 | 422 | `invalid_request` | The request didn't match the schema |
+| 422 | `invalid_cursor` | `GET /api/hosted-calls` with a `cursor` it didn't issue |
 | 429 | `too_many_attempts` | Login or password change lockout |
 | 503 | `suggestions_unavailable` | No local model configured, Ollama not running, a timeout, or a reply that can't be used |
 | 500 | `internal_error` | Unhandled exception; the log has a `crash` line with the same `X-Request-ID` |

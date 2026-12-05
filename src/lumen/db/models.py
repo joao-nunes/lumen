@@ -18,19 +18,24 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
+    Integer,
     MetaData,
     SmallInteger,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
+    true,
 )
-from sqlalchemy.dialects.postgresql import CITEXT, UUID
+from sqlalchemy.dialects.postgresql import CITEXT, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from lumen.domain.checkin import CheckinMode
 from lumen.domain.context import MAX_CONTEXT_LENGTH
 from lumen.domain.dimensions import SCALE_MAX, SCALE_MIN, Dimension
+from lumen.domain.hosted import Feature, Outcome
 
 # Deterministic constraint names, so Alembic migrations are stable and readable.
 NAMING_CONVENTION = {
@@ -171,3 +176,52 @@ class CheckinTag(Base):
     # guarantee the check-in and the tag belong to the same user, so the
     # overlap is intentional.
     tag: Mapped[Tag] = relationship(overlaps="checkin,tags")
+
+
+class UserSettings(Base):
+    """A person's own settings (spec 012). No row means the defaults, so local-only is on."""
+
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    local_only: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class HostedCall(Base):
+    """The audit log of hosted calls and blocked attempts (spec 012 §2.4). Append-only for the
+    app: it may only record how a call ended, never rewrite what was sent."""
+
+    __tablename__ = "hosted_calls"
+    __table_args__ = (
+        CheckConstraint(
+            "(outcome IN ('local_only', 'not_configured', 'redaction_unavailable')) "
+            "= (sent_text IS NULL) AND (sent_text IS NULL) = (provider IS NULL) "
+            "AND (provider IS NULL) = (model IS NULL)",
+            name="blocked_sent_nothing",
+        ),
+        # Newest first, paged on (started_at, id) (spec 012 §2.4).
+        Index(
+            "ix_hosted_calls_user_id_started_at_id",
+            "user_id",
+            text("started_at DESC"),
+            text("id DESC"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    feature: Mapped[str] = mapped_column(Enum(*Feature, name="hosted_feature"))
+    outcome: Mapped[str] = mapped_column(
+        Enum(*(o for o in Outcome if o is not Outcome.STORAGE_FAILED), name="hosted_outcome")
+    )
+    provider: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    placeholder_counts: Mapped[dict[str, int]] = mapped_column(JSONB)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    sent_text: Mapped[str | None] = mapped_column(Text)

@@ -54,6 +54,9 @@ EXPECTED_ERRORS = {
     ("get", "/api/overview"): {401, 422},
     ("get", "/api/context"): {401},
     ("put", "/api/context"): {401, 403, 415, 422},
+    ("get", "/api/settings/privacy"): {401},
+    ("put", "/api/settings/privacy"): {401, 403, 415, 422},
+    ("get", "/api/hosted-calls"): {401, 422},
 }
 
 

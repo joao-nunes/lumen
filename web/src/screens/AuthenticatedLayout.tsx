@@ -37,6 +37,7 @@ export function AuthenticatedLayout() {
           <NavLink to="/">Check-in</NavLink>
           <NavLink to="/overview">Overview</NavLink>
           <NavLink to="/context">Personal context</NavLink>
+          <NavLink to="/privacy">Privacy</NavLink>
         </nav>
         <span className={styles.account}>
           {me.data.email}

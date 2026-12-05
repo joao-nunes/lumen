@@ -10,7 +10,7 @@ from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from lumen.db import models
-from lumen.db.repository import save_checkin
+from lumen.db.repository import save_checkin, set_local_only
 from lumen.db.scope import USER_SETTING, user_transaction
 from lumen.domain.checkin import Checkin
 from lumen.domain.dimensions import Dimension
@@ -128,3 +128,55 @@ def test_user_scope_ends_with_its_transaction_and_never_leaks_to_the_next(
             assert session.scalar(current_user) == user_id
         with factory.begin() as session:
             assert session.scalar(current_user) is None
+
+
+def _hosted_call(session: Session, owner: uuid.UUID) -> uuid.UUID:
+    call_id = uuid.uuid4()
+    session.execute(
+        text(
+            "INSERT INTO hosted_calls (id, user_id, started_at, feature, outcome, provider, model, "
+            "placeholder_counts, sent_text) VALUES (:id, :owner, now(), "
+            "'rehydration_measurement', 'sending', 'p', 'm', '{}', 'sent')"
+        ),
+        {"id": call_id, "owner": owner},
+    )
+    return call_id
+
+
+def test_spec012_ac10_settings_and_audit_rows_are_private_and_the_audit_is_append_only(
+    session: Session,
+) -> None:
+    alice, bob = new_user(session), new_user(session)
+    set_local_only(session, bob, False, datetime(2026, 12, 5, tzinfo=UTC))
+    bobs_call = _hosted_call(session, bob)
+    alices_call = _hosted_call(session, alice)
+
+    act_as(session, APP, alice)
+    assert session.scalars(text("SELECT user_id FROM user_settings")).all() == []
+    assert session.scalars(text("SELECT id FROM hosted_calls")).all() == [alices_call]
+    changed = session.execute(
+        text("UPDATE hosted_calls SET outcome = 'sent' WHERE id = :id"), {"id": bobs_call}
+    )
+    assert changed.rowcount == 0
+    assert session.execute(text("UPDATE user_settings SET local_only = true")).rowcount == 0
+    # Plain INSERTs without RETURNING, so the write check is what's tested (see above).
+    for statement in (
+        "INSERT INTO user_settings (user_id, local_only, updated_at) VALUES (:bob, true, now())",
+        "INSERT INTO hosted_calls (id, user_id, started_at, feature, outcome, placeholder_counts) "
+        "VALUES (gen_random_uuid(), :bob, now(), 'rehydration_measurement', 'local_only', '{}')",
+    ):
+        with pytest.raises(ProgrammingError, match="row-level security"), session.begin_nested():
+            session.execute(text(statement), {"bob": bob})
+
+    # Alice can finish her own call, but can't rewrite what was sent or delete the record.
+    for statement in (
+        "UPDATE hosted_calls SET sent_text = 'rewritten' WHERE id = :id",
+        "DELETE FROM hosted_calls WHERE id = :id",
+    ):
+        with pytest.raises(ProgrammingError, match="permission denied"), session.begin_nested():
+            session.execute(text(statement), {"id": alices_call})
+    finished = session.execute(
+        text("UPDATE hosted_calls SET outcome = 'sent', duration_ms = 5 WHERE id = :id"),
+        {"id": alices_call},
+    )
+    assert finished.rowcount == 1

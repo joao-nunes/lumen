@@ -14,7 +14,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from argon2 import PasswordHasher
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -79,3 +79,33 @@ def stub() -> Iterator[Stub]:
     server = Stub()
     yield server
     server.close()
+
+
+def _truncate_all(engine: Engine) -> None:
+    with engine.begin() as conn:
+        tables = conn.scalars(
+            text(
+                "SELECT quote_ident(table_schema) || '.' || quote_ident(table_name) "
+                "FROM information_schema.tables "
+                "WHERE table_schema IN ('public', 'auth') AND table_type = 'BASE TABLE' "
+                "AND table_name <> 'alembic_version'"
+            )
+        ).all()
+        # A request that leaked a transaction would otherwise block this forever.
+        conn.execute(text("SET LOCAL lock_timeout = '5s'"))
+        conn.execute(text(f"TRUNCATE {', '.join(tables)} CASCADE"))
+
+
+def as_role(url: str, role: str) -> str:
+    # Local and CI role passwords equal the role name (docker/postgres/init).
+    return make_url(url).set(username=role, password=role).render_as_string(hide_password=False)
+
+
+@pytest.fixture
+def clean_db(engine: Engine) -> Iterator[Engine]:
+    """For code that commits its own transactions, such as the app and the hosted gateway:
+    every table is truncated before and after the test, because a rollback can't undo another
+    connection's commits."""
+    _truncate_all(engine)
+    yield engine
+    _truncate_all(engine)

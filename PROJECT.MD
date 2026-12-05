@@ -749,8 +749,9 @@ User
 
 ### Additional rules
 
-* A **local-only mode** setting disables all hosted-model calls (degraded quality, full privacy).
-* Every hosted-model call is logged locally (what tier was sent, by which agent) so the user can audit it.
+* **The hosted gateway** (`lumen.privacy.hosted`, spec 012) is the only code that calls a hosted model. It redacts the text itself, writes and commits the audit record before anything is sent, and fails closed.
+* A **local-only mode** disables all hosted-model calls (degraded quality, full privacy): for everyone, through the server's `LOCAL_ONLY_MODE`, or for one person, from the Privacy page. **A new person starts in local-only mode.**
+* **Every hosted call and every blocked attempt is recorded locally** in the person's audit log, which they can read: when, which feature, which model, the outcome, and the Tier 1 text exactly as sent. The app can't rewrite or delete it; it goes with the account.
 * Redaction is best-effort. Its quality is part of the evaluation suite (§13).
 
 ---
@@ -1006,7 +1007,7 @@ These serve as fixtures for unit tests, analytics validation, and agent evaluati
 * Free-text check-in extraction with confirmation.
 * Embeddings + pgvector.
 * Redaction / pseudonymization and re-hydration.
-* Hosted-call audit log.
+* Hosted gateway, local-only mode and the hosted-call audit log.
 
 ### Milestone 4 — Orchestration and safety
 
@@ -1039,7 +1040,7 @@ These serve as fixtures for unit tests, analytics validation, and agent evaluati
 ### Milestone 9 — Hardening
 
 * Full evaluation suite.
-* User settings, local-only mode.
+* User settings.
 * Export/delete functionality.
 * Docker Compose deployment.
 
@@ -1076,7 +1077,7 @@ lumen/
 │   ├── privacy/
 │   │   ├── local_model.py
 │   │   ├── redaction.py
-│   │   └── audit.py
+│   │   └── hosted.py
 │   │
 │   ├── memory/
 │   │   ├── models.py
