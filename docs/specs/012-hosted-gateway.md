@@ -117,7 +117,7 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 - **AC-1 (what is sent and shown):** with local-only off and the detector finding Ana as `PERSON` and Deloitte as `ORG`, asking about *"Ana criticised my report at Deloitte again."* sends the fake model exactly *"[PERSON_1] criticised my report at [ORG_1] again."* with the loaded instructions. The fake's reply *"It sounds like [PERSON_1]'s feedback at [ORG_1] stung."* comes back as *"It sounds like Ana's feedback at Deloitte stung."* The audit row has outcome `sent`, the feature, `{"PERSON": 1, "ORG": 1}`, the fake's token counts, and `sent_text` equal to the Tier 1 text.
 - **AC-2 (local-only, the person's switch):** with the person's local-only on, the call raises `HostedUnavailableError(local_only)`, the fake model receives nothing, and the audit row has outcome `local_only` and no `sent_text`.
 - **AC-3 (local-only, the server's switch):** with `LOCAL_ONLY_MODE=true` and the person's switch off, the result is the same as AC-2.
-- **AC-3b (the order of step 1):** with `LOCAL_ONLY_MODE=true` and a settings read that would fail, the call raises `local_only` and the person's settings are never read. With no API key and the person's local-only on, the call raises `not_configured`.
+- **AC-3b (the order of step 1):** with `LOCAL_ONLY_MODE=true` and a settings read that would fail, the call raises `local_only` and the person's settings are never read. With no API key and the person's local-only on, the call raises `not_configured`. With `LOCAL_ONLY_MODE=true` and no API key, the call raises `local_only`.
 - **AC-4 (read fresh):** turning local-only on through `PUT /api/settings/privacy` blocks the very next call, with no restart.
 - **AC-5 (a new person):** `GET /api/settings/privacy` for a new person returns `{"local_only": true, ...}` (per Q5).
 - **AC-6 (redaction unavailable):** with the detector failing, the call raises `HostedUnavailableError(redaction_unavailable)`, nothing is sent, and the audit row says so.
@@ -150,6 +150,7 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 - the person's local-only check removed or inverted, or the server's switch ignored
 - local-only read once and cached
 - step 1 reads the person's settings before checking the server's switch or the API key
+- step 1 checks the API key before the server's switch
 - the audit row written after sending, written without `sent_text`, or a failed write ignored
 - the `sending` row and its update in one transaction, so the row isn't committed before the send
 - a row written for `storage_failed`
