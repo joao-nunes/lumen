@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDay } from "../lib/dates";
 import { OverviewScreen } from "./OverviewScreen";
-import { TodayScreen } from "./TodayScreen";
+import { CheckinScreen } from "./CheckinScreen";
 
 const TODAY = "2026-11-03";
 
@@ -141,7 +141,7 @@ function renderScreen(): void {
     >
       <MemoryRouter initialEntries={["/overview"]}>
         <Routes>
-          <Route path="/" element={<TodayScreen today={TODAY} />} />
+          <Route path="/" element={<CheckinScreen today={TODAY} />} />
           <Route path="/overview" element={<OverviewScreen today={TODAY} />} />
         </Routes>
         <Nav />

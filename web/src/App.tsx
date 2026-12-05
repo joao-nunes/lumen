@@ -5,7 +5,7 @@ import { ContextScreen } from "./screens/ContextScreen";
 import { AuthForm } from "./screens/AuthForm";
 import { OverviewScreen } from "./screens/OverviewScreen";
 import { ThemeToggle } from "./screens/ThemeToggle";
-import { TodayScreen } from "./screens/TodayScreen";
+import { CheckinScreen } from "./screens/CheckinScreen";
 
 export function App() {
   return (
@@ -15,7 +15,7 @@ export function App() {
           <Route path="/login" element={<AuthForm mode="login" />} />
           <Route path="/register" element={<AuthForm mode="register" />} />
           <Route element={<AuthenticatedLayout />}>
-            <Route path="/" element={<TodayScreen />} />
+            <Route path="/" element={<CheckinScreen />} />
             <Route path="/overview" element={<OverviewScreen />} />
             <Route path="/context" element={<ContextScreen />} />
           </Route>

@@ -14,7 +14,7 @@ import {
 import { fetchContext } from "../api/context";
 import { errorMessage } from "../api/client";
 import { daysBack, formatDay, formatInstant, today as localToday } from "../lib/dates";
-import styles from "./TodayScreen.module.css";
+import styles from "./CheckinScreen.module.css";
 
 // Spec 002 Q2. The API's window is wider only to allow for timezones.
 const BACKFILL_DAYS = 7;
@@ -41,7 +41,7 @@ function normalizeTag(name: string): string {
     .replace(/[\s-]+/g, "_");
 }
 
-export function TodayScreen({ today = localToday() }: { today?: string }) {
+export function CheckinScreen({ today = localToday() }: { today?: string }) {
   const [date, setDate] = useState(today);
   const dimensions = useQuery({ queryKey: ["dimensions"], queryFn: fetchDimensions });
   const tags = useQuery({ queryKey: ["tags"], queryFn: fetchTags });
@@ -50,7 +50,7 @@ export function TodayScreen({ today = localToday() }: { today?: string }) {
   const isError = dimensions.isError || tags.isError || day.isError;
   return (
     <>
-      <h1>Today</h1>
+      <h1>Check-in</h1>
       <label className={styles.day}>
         Day
         <select

@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatInstant } from "../lib/dates";
-import { TodayScreen } from "./TodayScreen";
+import { CheckinScreen } from "./CheckinScreen";
 
 const TODAY = "2026-11-03";
 const CORE = ["mood", "energy", "stress"];
@@ -75,7 +75,7 @@ function renderScreen() {
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <Routes>
-          <Route path="/" element={<TodayScreen today={TODAY} />} />
+          <Route path="/" element={<CheckinScreen today={TODAY} />} />
           <Route
             path="/overview"
             element={

@@ -34,7 +34,7 @@ export function AuthenticatedLayout() {
     <>
       <header className={styles.header}>
         <nav className={styles.nav}>
-          <NavLink to="/">Today</NavLink>
+          <NavLink to="/">Check-in</NavLink>
           <NavLink to="/overview">Overview</NavLink>
           <NavLink to="/context">Personal context</NavLink>
         </nav>

@@ -20,7 +20,7 @@ function renderLayout(): QueryClient {
       <MemoryRouter>
         <Routes>
           <Route element={<AuthenticatedLayout />}>
-            <Route path="/" element={<p>Today screen</p>} />
+            <Route path="/" element={<p>Check-in screen</p>} />
           </Route>
           <Route path="/login" element={<p>Log in page</p>} />
         </Routes>
@@ -53,7 +53,7 @@ it("says so when logging out fails, and keeps the page and its data", async () =
   await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe("Reload the page and try again");
-  expect(screen.queryByText("Today screen")).not.toBeNull();
+  expect(screen.queryByText("Check-in screen")).not.toBeNull();
   expect(screen.queryByText("Log in page")).toBeNull();
   expect(queryClient.getQueryData(["me"])).toBeDefined();
   // Not refetched: a mounted screen would quietly restore data cleared too early.
