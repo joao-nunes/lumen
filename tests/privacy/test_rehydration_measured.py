@@ -1,4 +1,4 @@
-"""Spec 012 §2.5 and Q4/Q8: the hosted model in use is the one whose placeholder replies were
+"""Spec 012 §2.5, Q16 and Q17: the hosted model in use is the one whose placeholder replies were
 measured. Changing the model, or the measurement prompt, fails here until it's measured again."""
 
 import hashlib

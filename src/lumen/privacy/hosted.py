@@ -76,10 +76,10 @@ def hosted_model(
     model: str, api_key: SecretStr | None, *, for_measurement: bool = False
 ) -> HostedModel | None:
     """The provider's client from the settings, or None when no key is set or the model wasn't
-    measured: either way the gateway blocks the call as `not_configured` (Q9).
+    measured: either way the gateway blocks the call as `not_configured` (Q18).
 
     This is how the rest of Lumen gets one: only this module imports the client (§2.2). Only
-    the measurement script passes `for_measurement`, to measure a model before it's listed (Q8).
+    the measurement script passes `for_measurement`, to measure a model before it's listed (Q17).
     """
     if api_key is None or not api_key.get_secret_value():
         return None

@@ -147,9 +147,12 @@ def test_ac14_a_redirect_fails_closed_without_being_followed(
 def test_ac14_proxy_settings_are_ignored(
     client: OpenAIModel, server: HttpsServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Nothing listens on port 9: a client that used the proxy would fail.
+    # Nothing listens on port 9: a client that used the proxy would fail. NO_PROXY could exempt
+    # the test server and make this pass whatever the client does, so it goes.
     for name in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
         monkeypatch.setenv(name, "http://127.0.0.1:9")
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
 
     assert client.complete("Be brief.", "x") == HostedReply("A reply.", 31, 7)
     assert len(server.requests) == 1
@@ -164,6 +167,18 @@ def test_ac14_a_certificate_from_another_ca_is_rejected(server: HttpsServer) -> 
     )
     with pytest.raises(Exception) as raised:
         stranger.complete("Be brief.", "[PERSON_1] called.")
+
+    assert not isinstance(raised.value, MalformedReplyError)
+    assert server.requests == []
+
+
+def test_ac14_by_default_the_certificate_is_checked_against_the_systems_cas(
+    server: HttpsServer,
+) -> None:
+    # Production passes no `trusted`: the test server's CA isn't one the system trusts.
+    default = OpenAIModel(model=MODEL, api_key=SecretStr(KEY), url=server.base + PATH)
+    with pytest.raises(Exception) as raised:
+        default.complete("Be brief.", "[PERSON_1] called.")
 
     assert not isinstance(raised.value, MalformedReplyError)
     assert server.requests == []
@@ -211,13 +226,13 @@ def test_ac14_no_key_or_an_unmeasured_model_means_no_client() -> None:
     measured = Settings.model_fields["hosted_model"].default
     assert hosted_model(measured, None) is None
     assert hosted_model(measured, SecretStr("")) is None
-    # A model whose placeholder replies weren't measured could break re-hydration (Q4).
+    # A model whose placeholder replies weren't measured could break re-hydration (Q16).
     assert hosted_model(MODEL, SecretStr(KEY)) is None
 
     built = hosted_model(measured, SecretStr(KEY))
     assert built is not None
     assert (built.provider, built.model) == ("openai", measured)
-    # Only the measurement itself may reach a model before it's measured (Q8).
+    # Only the measurement itself may reach a model before it's measured (Q17).
     unmeasured = hosted_model(MODEL, SecretStr(KEY), for_measurement=True)
     assert unmeasured is not None
     assert unmeasured.model == MODEL

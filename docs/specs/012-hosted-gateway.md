@@ -252,6 +252,9 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 **Mutation check and fault injection**
 - **`make mutate GROUPS=hosted`: 31 of 31 caught,** with 8 new mutants: a malformed reply recorded as a provider failure, redirects followed, proxy settings used, `http://` allowed, certificates not verified, the exchange stored by OpenAI, the provider's error text in the exception, and a reply cut off at the cap accepted.
 - **Two more mutants, added after the measurement and checked one by one against the privacy tests:** a model that wasn't measured used, and re-hydration guessing at variants. Both are caught.
+- **The review of fa26b56 found two gaps, now closed:**
+  - **TLS verification on the production path wasn't tested.** Every test passed its own CA, so changing only the default to "don't verify" passed every test. A test now builds the client as production does, with no CA passed in, and checks that the test server's certificate is refused before any request arrives. "Certificates not verified by default" is the 34th mutant.
+  - **The proxy test could pass without proving anything** when `NO_PROXY` exempts the test server. With `NO_PROXY=127.0.0.1` and the client using proxy settings, the old test passed; the test now clears `NO_PROXY`, and it fails.
 
 **The re-hydration measurement (AC-16)**
 

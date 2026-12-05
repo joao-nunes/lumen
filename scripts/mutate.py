@@ -2231,6 +2231,12 @@ GROUPS: dict[str, list[Mutant]] = {
         ),
         Mutant(
             OPENAI,
+            "certificates not verified by default",
+            "trusted if trusted is not None else True\n",
+            "trusted if trusted is not None else False\n",
+        ),
+        Mutant(
+            OPENAI,
             "the exchange stored by OpenAI",
             '            "store": False,\n',
             '            "store": True,\n',
