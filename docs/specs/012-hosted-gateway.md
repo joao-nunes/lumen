@@ -1,6 +1,6 @@
 # Spec 012: Hosted gateway, audit log and local-only mode
 
-**Status:** Draft. The owner decided Q1–Q11 (§6) and the second review's should-fix items 1 and 2.
+**Status:** Draft. The owner decided Q1–Q11 (§6), the second review's should-fix items 1 and 2, and the third review's three items; Q12 (§8) came from the third and is open.
 **Builds on:** spec 011 (redaction), spec 010 (personal context), spec 005 (logging). This completes Milestone 3 apart from embeddings.
 
 ## 1. Goal
@@ -50,7 +50,11 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
   - `provider_failed`: a provider error or timeout;
   - `bad_reply`: a reply with no text, or one that doesn't match the provider's documented shape.
 
-  The audit row records the same reason, **except `storage_failed`, which writes no row:** the database is what failed, so the gateway doesn't try it again. Nothing has been sent at that point (steps 1–3), so there's nothing that left the machine to record. The `hosted_call` event in `EventLog` still records the outcome (§2.4). The error holds no message text and is raised with no `__cause__` or `__context__`, as spec 011 does for `RedactionUnavailableError`, because a provider's exception can quote the request. The gateway never retries, never falls back to another provider, and never sends the text unredacted. The feature then tells the person why, as spec 011 §2.3 promised.
+  The audit row records the same reason, **except `storage_failed`, which writes no row:** the database is what failed, so the gateway doesn't try it again. Nothing has been sent at that point (steps 1–3), so there's nothing that left the machine to record. The `hosted_call` event in `EventLog` still records the outcome (§2.4).
+
+  **If the final row of a blocked attempt can't be written** (`local_only`, `not_configured` or `redaction_unavailable`), the gateway still raises that original reason, not `storage_failed` (Q12). It's the real reason no call happened, and it tells the person what to do, such as turning local-only off. Nothing is sent either way, so no record of anything that left is lost. The `hosted_call` event records the original reason.
+
+  The error holds no message text and is raised with no `__cause__` or `__context__`, as spec 011 does for `RedactionUnavailableError`, because a provider's exception can quote the request. The gateway never retries, never falls back to another provider, and never sends the text unredacted. The feature then tells the person why, as spec 011 §2.3 promised.
 
 ### 2.2 The hosted client
 
@@ -85,7 +89,7 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
   - `input_tokens`, `output_tokens` and `duration_ms`, when known;
   - `sent_text`: **the Tier 1 text exactly as sent** (Q7), so the person can see what left, word for word. The Tier 2 numbers sent are stored with it.
 - **The reply isn't stored,** and neither is the person's original text or the pseudonym map.
-- **A row is written before anything is sent,** with the text, and updated afterwards (§2.1). A crash in between leaves `sending`, which is honest: the text may or may not have reached the provider, and the row shows exactly what it was. Blocked attempts (`local_only`, `not_configured`, `redaction_unavailable`) are written once, as final rows, with no text.
+- **A row is written before anything is sent,** with the text, and updated afterwards (§2.1). A crash in between leaves `sending`, which is honest: the text may or may not have reached the provider, and the row shows exactly what it was. Blocked attempts (`local_only`, `not_configured`, `redaction_unavailable`) are written once, as final rows, with no text. If that write fails, the attempt has no row, and the error keeps its original reason (§2.1, Q12).
 - **Rows are kept until the account is deleted** (Q9), through `ON DELETE CASCADE`. Exporting and deleting them is Milestone 9's export and delete work.
 - **The person can read it:** `GET /api/hosted-calls` returns their rows, newest first, 50 at a time, ordered by `(started_at, id)` so rows with the same time are never skipped or repeated. Each page gives an opaque `next` cursor for the following one. Times are UTC, in ISO 8601. The Privacy page lists them with the time, the feature, the outcome and the text sent.
 - **`EventLog`** gets one allowlisted event, `hosted_call`, with the feature, the outcome and the duration, for every call, `storage_failed` included. No user ID, no text, no token counts (CLAUDE.md "Logging").
@@ -96,7 +100,7 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 
 - **Measured on synthetic text only:** the redaction evaluation set's `dev` entries, pseudonymized, sent with a short reflective prompt. They are public and invented, so nothing real leaves the machine.
 - **Counted per reply:** exact placeholders, each kind of variant, placeholders invented, and placeholders the reply dropped. Every run's output is saved, as for every measured prompt.
-- **The rule follows the data.** If variants are rare (the threshold is Q11), exact matching stays. Otherwise, the rule accepts only the variants seen, and only for placeholders the gateway issued. An unmatched variant is left as written; it never guesses. Dropped placeholders are reported; they need no rule, because nothing is left to map back.
+- **The rule follows the data.** If no variant appears in the run (Q11), exact matching stays. Otherwise, the rule accepts only the variants seen, and only for placeholders the gateway issued. An unmatched variant is left as written; it never guesses. Dropped placeholders are reported; they need no rule, because nothing is left to map back.
 - **The measurement names the model.** Like spec 011's `measured_prompt.json`, a record holds the model it was measured on, and a test fails when `HOSTED_MODEL` changes until it's measured again.
 - **The run uses the gateway's real path** with a test user, an empty personal context and audit rows in the test database, so the measurement also checks the path end to end.
 - **The measurement prompt is a prompt,** so PR 2 follows CLAUDE.md "Prompts": frame it, ask the owner, then write it.
@@ -118,7 +122,12 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 - **AC-6 (redaction unavailable):** with the detector failing, the call raises `HostedUnavailableError(redaction_unavailable)`, nothing is sent, and the audit row says so.
 - **AC-7 (provider failure):** with the fake model timing out, the call raises `HostedUnavailableError(provider_failed)`, and the audit row has that outcome, the `sent_text` and a duration. With the fake returning a reply with no text, the reason is `bad_reply`. In both cases the error's message is empty and it has no `__cause__` or `__context__`.
 - **AC-8 (no audit, no call):** with an audit log that fails to write the `sending` row, nothing is sent and the call raises `HostedUnavailableError(storage_failed)`. The same happens when reading the person's settings fails: nothing is sent, no audit row is written, and `EventLog` has one `hosted_call` event with outcome `storage_failed`.
-- **AC-8b (the record survives the call):** with the real test database, the `sending` row is committed and visible from a separate connection while the fake model is still answering. When the fake then fails and the request's later work rolls back, the row is still there.
+- **AC-8b (the record survives the call):** with the real test database, and the gateway called inside a request transaction the test opens:
+  - **While answering,** the fake model reads the audit log through a separate connection and **records what it saw.** It asserts nothing itself: an assertion inside `complete()` would become `provider_failed`, which is what the test expects anyway, so a missing row would still pass.
+  - The fake then raises, and the call raises `HostedUnavailableError(provider_failed)`.
+  - The test then **rolls back the request transaction,** as a failed request would.
+  - **Afterwards it asserts:** the fake saw exactly one row, with outcome `sending` and the exact `sent_text`; and a fresh connection sees that row in full, with outcome `provider_failed`, the same `sent_text` and a duration.
+- **AC-8c (a blocked attempt keeps its reason):** with local-only on and an audit log that fails to write, the call raises `HostedUnavailableError(local_only)`, the fake model receives nothing, and `EventLog` has one `hosted_call` event with outcome `local_only`.
 - **AC-9 (personal context):** with a saved context naming Rosa, and a detector that misses her in the text, *"Rosa called."* is sent as *"[PERSON_1] called."*, and no word of the context is in what the fake receives.
 - **AC-10 (RLS and grants):** another user can't read or change `user_settings` or `hosted_calls` rows, even as `lumen_app` with no filter, and both tables are in the test that every user-owned table is protected. As `lumen_app`, a person can't delete their own `hosted_calls` rows or change their `sent_text`.
 - **AC-11 (the audit API):** a person's `GET /api/hosted-calls` returns only their rows, newest first, 50 per page, with `sent_text`. With 51 rows, two of them sharing the same `started_at` across the page boundary, the two pages together hold each row exactly once. Another user's rows never appear.
@@ -142,6 +151,7 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 - the audit row written after sending, written without `sent_text`, or a failed write ignored
 - the `sending` row and its update in one transaction, so the row isn't committed before the send
 - a row written for `storage_failed`
+- a failed write of a blocked attempt's row raised as `storage_failed` instead of its original reason
 - the Tier 0 text sent instead of the Tier 1 text
 - the personal context added to what is sent
 - the reply not re-hydrated
@@ -151,7 +161,7 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 
 ## 5. Delivery
 
-1. This spec, with the owner's answers to §8.
+1. This spec, with the owner's answers in §6.
 2. The two PRs of §2.6, each with tests that fail first, fault injection, and an "Added during implementation" section here.
 3. In PR 1:
    - `PROJECT.MD` §8 updated with the decisions, and §14 moving local-only mode from Milestone 9 to Milestone 3;
@@ -180,4 +190,6 @@ Nothing yet.
 
 ## 8. Open questions
 
-None: the owner decided Q1–Q11 (§6).
+The owner decided Q1–Q11 (§6).
+
+**Q12. If the final row of a blocked attempt can't be written, which reason does the gateway raise?** Raised by the review of 97314de. Proposed, and written into §2.1, §2.4, AC-8c and §4: **the original reason** (`local_only`, `not_configured` or `redaction_unavailable`). It's why no call happened, and it tells the person what to do. Nothing is sent either way, so no record of anything that left is lost. The alternative, `storage_failed`, would match AC-8's "the database failed", but would hide a reason the person can act on behind one they can't.
