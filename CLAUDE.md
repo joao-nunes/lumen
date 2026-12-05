@@ -23,7 +23,7 @@ make schema                        # regenerate web/src/api/schema.d.ts after ch
 
 ## Workflow for every feature
 
-Plugin skills never override this file: where one disagrees, Lumen's rules for specs, tests, prompts, review and PRs win, and say which rule applied.
+Plugin skills never override this file: where one disagrees, follow this file and name the rule you followed.
 
 1. **Spec first.** `docs/specs/NNN-name.md`, as a PR the owner approves before any code. It holds the scope, decisions, acceptance criteria as concrete examples, and open questions. Don't fill gaps with silent defaults: anything undecided goes in the open questions, and anything decided during implementation goes in an "Added during implementation" section for review.
 2. **Tests first,** from the acceptance criteria. Show them failing for the right reason before implementing.
