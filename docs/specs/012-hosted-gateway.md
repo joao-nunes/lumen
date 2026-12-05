@@ -1,6 +1,6 @@
 # Spec 012: Hosted gateway, audit log and local-only mode
 
-**Status:** Draft. The owner decided Q1–Q11 (§6), the second review's should-fix items 1 and 2, and the third review's three items; Q12 (§8) came from the third and is open.
+**Status:** Draft. The owner decided Q1–Q12 (§6), the second review's should-fix items 1 and 2, and the fixes for the third and fourth reviews.
 **Builds on:** spec 011 (redaction), spec 010 (personal context), spec 005 (logging). This completes Milestone 3 apart from embeddings.
 
 ## 1. Goal
@@ -37,7 +37,7 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
   - `owner`: the user's ID. The gateway passes it to the redactor and the audit log, and it never reaches the provider or `EventLog`.
 - **Personal context is used for redaction only.** The gateway passes it to `Redactor.pseudonymize` so known names are always replaced. The context itself is never sent (spec 010 Q5).
 - **The order of one call:**
-  1. Read local-only mode, from the server's settings and then from the person's settings, fresh on every call. If it's on, or no API key is set, write a final audit row with that outcome and stop.
+  1. Check what blocks the call, fresh on every call, **in this order, stopping at the first that applies:** the server's `LOCAL_ONLY_MODE` (`local_only`), then the API key (`not_configured`), then the person's local-only setting (`local_only`). The two checks that need no database come first, so a server that forces local-only, or has no key, never reads the person's settings, and a failed read there can't turn into `storage_failed`. Write a final audit row with that outcome and stop.
   2. Redact the text. The last check from spec 011 §2.2 runs inside `pseudonymize`. If redaction fails, write a final audit row with outcome `redaction_unavailable` and stop.
   3. Write the audit row with outcome `sending`, the Tier 1 text, the Tier 2 numbers and the placeholder counts (§2.4), and **commit it in its own transaction.** **No audit, no call:** if the row can't be written or committed, nothing is sent. So whatever leaves the machine is already recorded, word for word, and no rollback later can remove that record. No transaction stays open during the call, so no database connection is held for up to 60 seconds.
   4. Send it to the hosted client (§2.2).
@@ -117,6 +117,7 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 - **AC-1 (what is sent and shown):** with local-only off and the detector finding Ana as `PERSON` and Deloitte as `ORG`, asking about *"Ana criticised my report at Deloitte again."* sends the fake model exactly *"[PERSON_1] criticised my report at [ORG_1] again."* with the loaded instructions. The fake's reply *"It sounds like [PERSON_1]'s feedback at [ORG_1] stung."* comes back as *"It sounds like Ana's feedback at Deloitte stung."* The audit row has outcome `sent`, the feature, `{"PERSON": 1, "ORG": 1}`, the fake's token counts, and `sent_text` equal to the Tier 1 text.
 - **AC-2 (local-only, the person's switch):** with the person's local-only on, the call raises `HostedUnavailableError(local_only)`, the fake model receives nothing, and the audit row has outcome `local_only` and no `sent_text`.
 - **AC-3 (local-only, the server's switch):** with `LOCAL_ONLY_MODE=true` and the person's switch off, the result is the same as AC-2.
+- **AC-3b (the order of step 1):** with `LOCAL_ONLY_MODE=true` and a settings read that would fail, the call raises `local_only` and the person's settings are never read. With no API key and the person's local-only on, the call raises `not_configured`.
 - **AC-4 (read fresh):** turning local-only on through `PUT /api/settings/privacy` blocks the very next call, with no restart.
 - **AC-5 (a new person):** `GET /api/settings/privacy` for a new person returns `{"local_only": true, ...}` (per Q5).
 - **AC-6 (redaction unavailable):** with the detector failing, the call raises `HostedUnavailableError(redaction_unavailable)`, nothing is sent, and the audit row says so.
@@ -127,7 +128,7 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
   - The fake then raises, and the call raises `HostedUnavailableError(provider_failed)`.
   - The test then **rolls back the request transaction,** as a failed request would.
   - **Afterwards it asserts:** the fake saw exactly one row, with outcome `sending` and the exact `sent_text`; and a fresh connection sees that row in full, with outcome `provider_failed`, the same `sent_text` and a duration.
-- **AC-8c (a blocked attempt keeps its reason):** with local-only on and an audit log that fails to write, the call raises `HostedUnavailableError(local_only)`, the fake model receives nothing, and `EventLog` has one `hosted_call` event with outcome `local_only`.
+- **AC-8c (a blocked attempt keeps its reason):** with an audit log that fails to write, each blocked attempt keeps its own reason, in two cases: with local-only on, the call raises `HostedUnavailableError(local_only)`; with the detector failing, it raises `HostedUnavailableError(redaction_unavailable)`. In both, the fake model receives nothing, no audit row exists, and `EventLog` has one `hosted_call` event with that same outcome.
 - **AC-9 (personal context):** with a saved context naming Rosa, and a detector that misses her in the text, *"Rosa called."* is sent as *"[PERSON_1] called."*, and no word of the context is in what the fake receives.
 - **AC-10 (RLS and grants):** another user can't read or change `user_settings` or `hosted_calls` rows, even as `lumen_app` with no filter, and both tables are in the test that every user-owned table is protected. As `lumen_app`, a person can't delete their own `hosted_calls` rows or change their `sent_text`.
 - **AC-11 (the audit API):** a person's `GET /api/hosted-calls` returns only their rows, newest first, 50 per page, with `sent_text`. With 51 rows, two of them sharing the same `started_at` across the page boundary, the two pages together hold each row exactly once. Another user's rows never appear.
@@ -148,6 +149,7 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 A new `hosted` group in `make mutate`, because this is the path out of the machine:
 - the person's local-only check removed or inverted, or the server's switch ignored
 - local-only read once and cached
+- step 1 reads the person's settings before checking the server's switch or the API key
 - the audit row written after sending, written without `sent_text`, or a failed write ignored
 - the `sending` row and its update in one transaction, so the row isn't committed before the send
 - a row written for `storage_failed`
@@ -182,6 +184,7 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 | Q9 | How long are audit rows kept? | **Until the account is deleted.** It's the person's record. Export and delete come with Milestone 9. (owner accepted, 2026-12-05) |
 | Q10 | Any spending limit? | **Not in this spec.** Token counts are recorded per call, so a limit can be added later with real figures behind it. (owner accepted, 2026-12-05) |
 | Q11 | When are placeholder variants rare enough to keep exact matching? | **When no variant appears in the run.** The dev split has 120 entries with 303 identifiers, so a 1% threshold would hinge on about three placeholders in a few replies: a threshold that small is noise. Any variant seen gets a rule, limited to issued placeholders, and a test with that exact form. (owner accepted, 2026-12-05) |
+| Q12 | If the final audit row of a blocked attempt can't be written, which reason is raised? | **The original reason** (`local_only`, `not_configured` or `redaction_unavailable`), not `storage_failed`. It's why no call happened, and it tells the person what to do. Nothing is sent either way, so no record of anything that left is lost. Raised by the review of 97314de. (owner accepted, 2026-12-05) |
 
 
 ## 7. Added during implementation (for review)
@@ -190,6 +193,4 @@ Nothing yet.
 
 ## 8. Open questions
 
-The owner decided Q1–Q11 (§6).
-
-**Q12. If the final row of a blocked attempt can't be written, which reason does the gateway raise?** Raised by the review of 97314de. Proposed, and written into §2.1, §2.4, AC-8c and §4: **the original reason** (`local_only`, `not_configured` or `redaction_unavailable`). It's why no call happened, and it tells the person what to do. Nothing is sent either way, so no record of anything that left is lost. The alternative, `storage_failed`, would match AC-8's "the database failed", but would hide a reason the person can act on behind one they can't.
+None: the owner decided Q1–Q12 (§6).
