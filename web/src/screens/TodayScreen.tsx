@@ -50,7 +50,7 @@ export function TodayScreen({ today = localToday() }: { today?: string }) {
   const isError = dimensions.isError || tags.isError || day.isError;
   return (
     <>
-      <h1>Today</h1>
+      <h1>Check-in</h1>
       <label className={styles.day}>
         Day
         <select

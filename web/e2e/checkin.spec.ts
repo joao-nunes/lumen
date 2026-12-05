@@ -34,7 +34,7 @@ test("register, check in by keyboard, see the overview, reload, log out", async 
   await page.getByRole("button", { name: "Create an account" }).click();
 
   // 2. The form: three core dimensions and two prompted ones, each with five anchors.
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check-in" })).toBeVisible();
   const groups = page.getByRole("group").filter({ has: page.getByRole("radio") });
   await expect(groups).toHaveCount(5);
   for (const group of await groups.all()) {
@@ -98,10 +98,10 @@ test("register, check in by keyboard, see the overview, reload, log out", async 
     1,
   );
 
-  // 4. A reload keeps the session, and Today is prefilled.
+  // 4. A reload keeps the session, and Check-in is prefilled.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
-  await page.getByRole("link", { name: "Today" }).click();
+  await page.getByRole("link", { name: "Check-in" }).click();
   await expect(groups).toHaveCount(6);
   for (const group of await groups.all()) {
     await expect(group.getByRole("radio").nth(1)).toBeChecked();
@@ -153,7 +153,7 @@ test("write a note, correct a suggestion, save it, and find no trace of the note
   await page.getByLabel("Email").fill(`e2e-note-${String(Date.now())}@example.com`);
   await page.getByLabel("Password").fill("correct horse battery staple");
   await page.getByRole("button", { name: "Create an account" }).click();
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check-in" })).toBeVisible();
 
   // The safety text is there before anything is typed.
   await expect(page.getByText("SNS 24, 808 24 24 24, option 4")).toBeVisible();
@@ -183,8 +183,8 @@ test("write a note, correct a suggestion, save it, and find no trace of the note
   await page.getByRole("button", { name: "Save check-in" }).click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 
-  // Back on Today: the corrected value is what was saved, and the note is gone.
-  await page.getByRole("link", { name: "Today" }).click();
+  // Back on Check-in: the corrected value is what was saved, and the note is gone.
+  await page.getByRole("link", { name: "Check-in" }).click();
   await expect(stress.getByRole("radio").nth(1)).toBeChecked();
   await expect(mood.getByRole("radio").nth(2)).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Write about your day" })).toHaveValue("");
