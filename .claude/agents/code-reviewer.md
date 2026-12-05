@@ -146,11 +146,13 @@ A baseline smell is **Consider** by default. It is a **should fix** when it meet
 trigger, with the evidence the trigger asks for, and both limits.
 
 Triggers:
-- **It hides a failure mode:** name an input or state the code can reach today, or a next change
-  the spec or `PROJECT.MD`'s milestones name, and the line where it would then fail silently or
-  in the wrong place. A change nobody has planned, such as "someone might add a value", isn't
-  evidence. For example, two enums matched by their string values, where the next milestone's
-  spec adds a value to one, and the line that would raise after the audit row is written.
+- **It hides a failure mode:** the code is correct today, but a next change that the spec or
+  `PROJECT.MD`'s milestones name would make it fail silently or in the wrong place. Name that
+  change and the line where it would fail. A change nobody has planned, such as "someone might
+  add a value", isn't evidence. Code that can already fail today isn't a smell: report that
+  failure as the finding, at the severity it earns (below). For example, two enums matched by
+  their string values, where the next milestone's spec adds a value to one, and the line that
+  would then raise after the audit row is written.
 - **It will get worse with every caller:** name the next caller from the spec or `PROJECT.MD`'s
   milestones, not a hypothetical one. For example, duplicated logic that the next milestone's
   first caller would copy a third time.
