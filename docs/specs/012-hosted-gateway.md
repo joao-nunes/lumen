@@ -192,7 +192,7 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 
 ### PR 1: no network
 
-**Changes from the spec, for the owner to confirm**
+**Changes from the spec, confirmed by the owner (2026-12-05)**
 - **`numbers` (Tier 2) isn't in PR 1.** No Tier 2 key exists yet, so the parameter and its column would only hold an empty mapping. They arrive with the first feature that sends numbers, with that feature's keys and a migration. §2.1 and §2.4 describe them; this defers them.
 - **One feature value, `rehydration_measurement`,** for PR 2's measurement, which goes through the gateway's real path (§2.5). A feature that calls the gateway adds its own value, and a migration adds it to the database enum.
 - **`.env.example` also loses the unused `LOCAL_MODEL_*` placeholders,** which a review listed as worth removing in the same cleanup.
@@ -205,7 +205,7 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 - **When the step 6 update fails,** the reply is still returned, the row stays `sending`, and the `hosted_call` event records `sent`, the call's real outcome.
 - **`lumen.privacy` doesn't import `lumen.api`.** The gateway takes a clock function and a `CallLog` protocol, which `EventLog` satisfies with its new `hosted_call` method.
 - **`Instructions` can only come from `load_instructions`,** which checks a key at runtime and accepts only versioned names such as `reflection_v1`. The tests' prompt lives in `tests/privacy/prompts/`.
-- **AC-12b watches `lumen.privacy.openai`,** the name PR 2's client will have. Until then it passes with nothing to find.
+- **AC-12b watches `lumen.privacy.openai`,** the name PR 2's client will have. Until then it passes with nothing to find. It resolves relative imports against each file's package, so `from .openai import X`, `from . import openai` and `from ..privacy.openai import X` count too; a temporary module with each of five import forms made it fail (review of 0028659).
 - **The audit API also returns each row's `id`,** for the page's list, and refuses a cursor it didn't issue with `422 invalid_cursor`.
 - **The Privacy page says no feature uses a hosted model yet,** which the first feature changes. Turning local-only off asks in the page itself, not with a browser dialog.
 - **`clean_db` and `as_role` moved to `tests/conftest.py`,** shared by the API and gateway tests.
@@ -214,7 +214,7 @@ A new `hosted` group in `make mutate`, because this is the path out of the machi
 - **`make mutate GROUPS=hosted`: 22 of 22 caught,** covering every item of §4 that can be a single change. A 23rd mutant was added afterwards (below); it was checked by hand with the same edit.
 - **"A row written for `storage_failed`" isn't a mutant,** because the code can't do it: the `hosted_outcome` database enum has no such value, so the database refuses the row whatever the code tries. AC-8 asserts that no row exists.
 - **"A failed write of a blocked row raised as `storage_failed`"** became the realistic version of that bug: the write's failure isn't suppressed, so the database's error escapes instead of the original reason. AC-8c catches it.
-- **Fault injection found a gap:** holding a transaction open during the hosted call passed every test, although §2.1 forbids it, because a slow call would hold a pooled connection for up to a minute. AC-1's test now counts `lumen_app` connections inside a transaction while the fake model answers, and that fault is the 23rd mutant.
+- **Fault injection found a gap:** holding a transaction open during the hosted call passed every test, although §2.1 forbids it, because a slow call would hold a pooled connection for up to a minute. AC-1's test now counts `lumen_app` connections inside a transaction on the test database while the fake model answers, and that fault is the 23rd mutant.
 - **One-off faults that showed nothing wrong:** 40 calls for one person from 8 threads gave 40 `sent` rows and the same reply; 30 failed calls in a row left no connection checked out of the pool. The gateway keeps no state between calls, so these aren't kept as tests.
 
 ## 8. Open questions

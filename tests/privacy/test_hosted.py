@@ -188,7 +188,8 @@ def test_ac1_only_tier1_text_leaves_and_the_reply_comes_back_rehydrated(
                 other.scalar(
                     text(
                         "SELECT count(*) FROM pg_stat_activity "
-                        "WHERE usename = 'lumen_app' AND xact_start IS NOT NULL"
+                        "WHERE usename = 'lumen_app' AND xact_start IS NOT NULL "
+                        "AND datname = current_database()"
                     )
                 )
                 or 0
