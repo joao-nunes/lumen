@@ -1,6 +1,6 @@
 # Spec 012: Hosted gateway, audit log and local-only mode
 
-**Status:** Draft. Open questions Q1–Q10 (§8) are for the owner.
+**Status:** Draft. The owner decided Q1 (§6). Open questions Q2–Q11 (§8) are for the owner.
 **Builds on:** spec 011 (redaction), spec 010 (personal context), spec 005 (logging). This completes Milestone 3 apart from embeddings.
 
 ## 1. Goal
@@ -37,21 +37,30 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
   - `owner`: the user's ID. The gateway passes it to the redactor and the audit log, and it never reaches the provider or `EventLog`.
 - **Personal context is used for redaction only.** The gateway passes it to `Redactor.pseudonymize` so known names are always replaced. The context itself is never sent (spec 010 Q5).
 - **The order of one call:**
-  1. Read local-only mode, from the server's settings and then from the person's settings, fresh on every call.
-  2. Write the audit row with outcome `sending` (§2.4). **No audit, no call:** if the row can't be written, nothing is sent.
-  3. Redact the text. The last check from spec 011 §2.2 runs inside `pseudonymize`.
+  1. Read local-only mode, from the server's settings and then from the person's settings, fresh on every call. If it's on, or no API key is set, write a final audit row with that outcome and stop.
+  2. Redact the text. The last check from spec 011 §2.2 runs inside `pseudonymize`. If redaction fails, write a final audit row with outcome `redaction_unavailable` and stop.
+  3. Write the audit row with outcome `sending`, the Tier 1 text, the Tier 2 numbers and the placeholder counts (§2.4). **No audit, no call:** if the row can't be written, nothing is sent. So whatever leaves the machine is already recorded, word for word.
   4. Send it to the hosted client (§2.2).
   5. Re-hydrate the reply. Only placeholders the gateway issued are mapped back; how tolerant this is gets decided in PR 2 (§2.5).
-  6. Update the audit row with the outcome, the token counts and the duration.
-- **It fails closed, every way.** Local-only mode on, no API key, redaction unavailable, a provider error or timeout, or a reply that can't be read all raise `HostedUnavailableError` with a reason (an enum: `local_only`, `not_configured`, `redaction_unavailable`, `provider_failed`, `bad_reply`). The audit row records the same reason. The gateway never retries, never falls back to another provider, and never sends the text unredacted. The feature then tells the person why, as spec 011 §2.3 promised.
+  6. Update the audit row with the outcome, the token counts and the duration. If this update fails, the person still gets the reply, because the text that left is already recorded; the row stays `sending`.
+- **It fails closed, every way.** Every failure raises `HostedUnavailableError` with a reason, an enum:
+  - `local_only` and `not_configured` (step 1);
+  - `redaction_unavailable` (step 2);
+  - `storage_failed`: reading the person's settings or personal context fails, or the step 3 row can't be written;
+  - `provider_failed`: a provider error or timeout;
+  - `bad_reply`: a reply with no text, or one that doesn't match the provider's documented shape.
+
+  The audit row records the same reason, except for `storage_failed`, when the database may not be able to take it. The error holds no message text and is raised with no `__cause__` or `__context__`, as spec 011 does for `RedactionUnavailableError`, because a provider's exception can quote the request. The gateway never retries, never falls back to another provider, and never sends the text unredacted. The feature then tells the person why, as spec 011 §2.3 promised.
 
 ### 2.2 The hosted client
 
 - **`HostedModel` is a `Protocol`,** a real seam: the provider's client in production, a fake in tests. `complete(instructions: str, content: str) -> HostedReply` returns the reply's text and its input and output token counts.
-- **The provider and model** are Q1. The settings are `HOSTED_MODEL` and `HOSTED_API_KEY`. They replace the unused `OPENAI_API_KEY` and `MODEL_NAME` placeholders in `.env.example`, which spec 011 deferred to here.
+- **The provider is OpenAI and the model `gpt-6-luna`** (Q1, §6). The settings are `HOSTED_MODEL` and `HOSTED_API_KEY`. They replace the unused `OPENAI_API_KEY` and `MODEL_NAME` placeholders in `.env.example`, which spec 011 deferred to here.
 - **The network controls follow `lumen.privacy.local_model` where they apply:** HTTPS only, to the provider's fixed address; no redirects; `trust_env=False`, so proxy variables are ignored; TLS verified; a 60-second timeout; no retries. The API key is read from settings and never appears in a log, an error message or a `repr`.
+- **The address and the trusted certificates can be passed in for tests only.** Production always uses the provider's address, a constant in the client, and the system's certificates. Tests pass a local HTTPS server and its test CA, so the controls are checked against a real connection.
+- **Only `lumen.privacy.hosted` imports the hosted client,** and a test enforces it, as CLAUDE.md's rule for `lumen.privacy.local_model` does for the local model.
 - **No API key means hosted calls are unavailable** (`not_configured`), decided before any network call.
-- **The client uses `httpx2`** rather than the provider's SDK (Q4): it's already Lumen's HTTP client, and these controls are then visible in one place and tested the same way as the local model's.
+- **The client uses `httpx2`** rather than OpenAI's SDK (Q4): it's already Lumen's HTTP client, and these controls are then visible in one place and tested the same way as the local model's.
 - **The provider's terms on keeping and training on API data** are checked and recorded in this spec before PR 2 sends anything, even synthetic text (Q1).
 
 ### 2.3 Local-only mode
@@ -61,13 +70,14 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
   - **The person's own setting,** stored per user.
   A hosted call happens only when the server allows it and the person has turned local-only off.
 - **A new person starts in local-only mode** (Q5). Turning it off is a choice they make after reading what leaves the machine, what doesn't, and that redaction is best-effort.
-- **Storage:** a new table `user_settings` (`user_id` as the primary key, `local_only`, `updated_at`), with forced RLS, a `user_isolation` policy and explicit grants, as CLAUDE.md requires. It isn't a column on `users`, because `lumen_app` doesn't touch `users`.
+- **Storage:** a new table `user_settings` (`user_id` as the primary key, `local_only` defaulting to `true`, `updated_at`), with forced RLS, a `user_isolation` policy and explicit grants (`SELECT`, `INSERT`, `UPDATE`), as CLAUDE.md requires. It isn't a column on `users`, because `lumen_app` doesn't touch `users`.
+- **No row means local-only.** Sign-up runs as `lumen_auth`, which doesn't touch user-data tables, so a new person has no row. The first `PUT` creates it, as an upsert under RLS.
 - **API:** `GET /api/settings/privacy` returns `{"local_only": true, "server_local_only": false}`. `PUT /api/settings/privacy` with `{"local_only": false}` changes the person's setting. When the server forces local-only, `PUT` still saves the person's choice, and the page says the server overrides it.
 - **The web app** gets a "Privacy" page linked in the header (Q6). It holds the switch, the explanation, and the audit log (§2.4).
 
 ### 2.4 The audit log
 
-- **A new table `hosted_calls`,** with RLS, policy and grants like every user-data table. A row holds:
+- **A new table `hosted_calls`,** with forced RLS and a `user_isolation` policy like every user-data table. **`lumen_app` can't rewrite or delete the record:** it gets `SELECT` and `INSERT`, and `UPDATE` only on `outcome`, `input_tokens`, `output_tokens` and `duration_ms`. There's no `DELETE`; rows go only with the account. A row holds:
   - `id`, `user_id`, `started_at` (UTC);
   - `feature` and `outcome` (both enums; the outcome is `sending`, `sent`, or one of the reasons in §2.1);
   - `provider` and `model`;
@@ -75,9 +85,9 @@ It also answers the question spec 011 left open (§2.4 there): **how tolerant re
   - `input_tokens`, `output_tokens` and `duration_ms`, when known;
   - `sent_text`: **the Tier 1 text exactly as sent** (Q7), so the person can see what left, word for word. The Tier 2 numbers sent are stored with it.
 - **The reply isn't stored,** and neither is the person's original text or the pseudonym map.
-- **A row is written before anything is sent** and updated afterwards (§2.1). A crash in between leaves `sending`, which is honest: the call may or may not have reached the provider.
+- **A row is written before anything is sent,** with the text, and updated afterwards (§2.1). A crash in between leaves `sending`, which is honest: the text may or may not have reached the provider, and the row shows exactly what it was. Blocked attempts (`local_only`, `not_configured`, `redaction_unavailable`) are written once, as final rows, with no text.
 - **Rows are kept until the account is deleted** (Q9), through `ON DELETE CASCADE`. Exporting and deleting them is Milestone 9's export and delete work.
-- **The person can read it:** `GET /api/hosted-calls?before=<timestamp>` returns their rows, newest first, 50 at a time. The Privacy page lists them with the time, the feature, the outcome and the text sent.
+- **The person can read it:** `GET /api/hosted-calls` returns their rows, newest first, 50 at a time, ordered by `(started_at, id)` so rows with the same time are never skipped or repeated. Each page gives an opaque `next` cursor for the following one. Times are UTC, in ISO 8601. The Privacy page lists them with the time, the feature, the outcome and the text sent.
 - **`EventLog`** gets one allowlisted event, `hosted_call`, with the feature, the outcome and the duration. No user ID, no text, no token counts (CLAUDE.md "Logging").
 
 ### 2.5 Re-hydration tolerance (PR 2)
@@ -86,7 +96,9 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 
 - **Measured on synthetic text only:** the redaction evaluation set's `dev` entries, pseudonymized, sent with a short reflective prompt. They are public and invented, so nothing real leaves the machine.
 - **Counted per reply:** exact placeholders, each kind of variant, placeholders invented, and placeholders the reply dropped. Every run's output is saved, as for every measured prompt.
-- **The rule follows the data.** Variants under 1% of placeholders keep exact matching. Above that, the rule accepts only the variants seen, and only for placeholders the gateway issued. An unmatched variant is left as written; it never guesses.
+- **The rule follows the data.** If variants are rare (the threshold is Q11), exact matching stays. Otherwise, the rule accepts only the variants seen, and only for placeholders the gateway issued. An unmatched variant is left as written; it never guesses. Dropped placeholders are reported; they need no rule, because nothing is left to map back.
+- **The measurement names the model.** Like spec 011's `measured_prompt.json`, a record holds the model it was measured on, and a test fails when `HOSTED_MODEL` changes until it's measured again.
+- **The run uses the gateway's real path** with a test user, an empty personal context and audit rows in the test database, so the measurement also checks the path end to end.
 - **The measurement prompt is a prompt,** so PR 2 follows CLAUDE.md "Prompts": frame it, ask the owner, then write it.
 
 ### 2.6 Delivery: two PRs
@@ -104,17 +116,18 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 - **AC-4 (read fresh):** turning local-only on through `PUT /api/settings/privacy` blocks the very next call, with no restart.
 - **AC-5 (a new person):** `GET /api/settings/privacy` for a new person returns `{"local_only": true, ...}` (per Q5).
 - **AC-6 (redaction unavailable):** with the detector failing, the call raises `HostedUnavailableError(redaction_unavailable)`, nothing is sent, and the audit row says so.
-- **AC-7 (provider failure):** with the fake model timing out, the call raises `HostedUnavailableError(provider_failed)`, and the audit row has that outcome, the `sent_text` and a duration.
-- **AC-8 (no audit, no call):** with an audit log that fails to write the first row, nothing is sent and the call raises.
+- **AC-7 (provider failure):** with the fake model timing out, the call raises `HostedUnavailableError(provider_failed)`, and the audit row has that outcome, the `sent_text` and a duration. With the fake returning a reply with no text, the reason is `bad_reply`. In both cases the error's message is empty and it has no `__cause__` or `__context__`.
+- **AC-8 (no audit, no call):** with an audit log that fails to write the `sending` row, nothing is sent and the call raises `HostedUnavailableError(storage_failed)`.
 - **AC-9 (personal context):** with a saved context naming Rosa, and a detector that misses her in the text, *"Rosa called."* is sent as *"[PERSON_1] called."*, and no word of the context is in what the fake receives.
-- **AC-10 (RLS and grants):** another user can't read or change `user_settings` or `hosted_calls` rows, even as `lumen_app` with no filter, and both tables are in the test that every user-owned table is protected.
-- **AC-11 (the audit API):** a person's `GET /api/hosted-calls` returns only their rows, newest first, 50 per page, with `sent_text`. Another user's rows never appear.
-- **AC-12 (never logged):** a marker in the Tier 0 text isn't in the `EventLog` output, in any table, or in an error message. The `hosted_call` event has exactly the allowlisted fields.
+- **AC-10 (RLS and grants):** another user can't read or change `user_settings` or `hosted_calls` rows, even as `lumen_app` with no filter, and both tables are in the test that every user-owned table is protected. As `lumen_app`, a person can't delete their own `hosted_calls` rows or change their `sent_text`.
+- **AC-11 (the audit API):** a person's `GET /api/hosted-calls` returns only their rows, newest first, 50 per page, with `sent_text`. With 51 rows, two of them sharing the same `started_at` across the page boundary, the two pages together hold each row exactly once. Another user's rows never appear.
+- **AC-12 (never logged):** the text holds two markers. One is an identifier the detector finds: it's in no table, no `EventLog` output, no error message, and not in what the fake receives. The other is an ordinary word: it's only in `hosted_calls.sent_text` and in what the fake receives. The `hosted_call` event has exactly the allowlisted fields.
+- **AC-12b (only one way out):** a test fails if any module other than `lumen.privacy.hosted` imports the hosted client.
 - **AC-13 (the page):** the Privacy page shows the switch and the audit list. Turning the switch off asks for confirmation. When the server forces local-only, the page says so.
 
 **PR 2**
 
-- **AC-14 (network controls):** against a local test server, the client refuses an `http://` address, fails closed on a redirect without following it, and ignores `HTTPS_PROXY`. Without `HOSTED_API_KEY`, the gateway raises `not_configured` before any connection.
+- **AC-14 (network controls):** against a local HTTPS test server and its test CA, the client refuses an `http://` address, fails closed on a redirect without following it, ignores `HTTPS_PROXY`, and rejects the server when its certificate isn't from the trusted CA. Without `HOSTED_API_KEY`, the gateway raises `not_configured` before any connection.
 - **AC-15 (the key stays secret):** a provider error that echoes the request doesn't put the API key into an error message, a log or a `repr`.
 - **AC-16 (measured):** the re-hydration run's saved output and counts are in this spec, and re-hydration's tests follow the rule they led to.
 
@@ -125,22 +138,29 @@ Spec 011 left this to real replies: re-hydration maps back exactly `[PERSON_1]`,
 A new `hosted` group in `make mutate`, because this is the path out of the machine:
 - the person's local-only check removed or inverted, or the server's switch ignored
 - local-only read once and cached
-- the audit row written after sending, or a failed write ignored
+- the audit row written after sending, written without `sent_text`, or a failed write ignored
 - the Tier 0 text sent instead of the Tier 1 text
 - the personal context added to what is sent
-- the reply not re-hydrated, or a placeholder the gateway didn't issue mapped back
+- the reply not re-hydrated
 - an outcome recorded as `sent` when the call failed
-- (PR 2) redirects followed, `trust_env` on, or `http://` allowed
+- the error raised with the provider's exception as its cause
+- (PR 2) redirects followed, `trust_env` on, `http://` allowed, or certificates not verified
 
 ## 5. Delivery
 
 1. This spec, with the owner's answers to §8.
 2. The two PRs of §2.6, each with tests that fail first, fault injection, and an "Added during implementation" section here.
-3. `PROJECT.MD` §8 updated with the decisions, in PR 1.
+3. In PR 1:
+   - `PROJECT.MD` §8 updated with the decisions, and §14 moving local-only mode from Milestone 9 to Milestone 3;
+   - a CLAUDE.md line, next to the local-model rule: every hosted call goes through `lumen.privacy.hosted`.
 
 ## 6. Decisions
 
-None yet: see §8.
+| # | Question | Decision |
+|---|---|---|
+| Q1 | Which hosted provider and model? | **OpenAI, with `gpt-6-luna`** (owner, 2026-12-05). It sits behind the `HostedModel` protocol, so it can change. Before PR 2 sends anything, even synthetic text, OpenAI's API terms on keeping data and training on it are checked and recorded here (§2.2). |
+
+The rest are open: see §8.
 
 ## 7. Added during implementation (for review)
 
@@ -150,7 +170,6 @@ Nothing yet.
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Which hosted provider and model? | **Anthropic, with `claude-sonnet-5-5`:** strong at reflective writing, at a lower cost and latency than Opus. Behind the `HostedModel` protocol, so it can change. Before PR 2 sends anything, its API terms on keeping data and training on it are checked and recorded here; if they aren't acceptable, choose again. |
 | Q2 | Ship the gateway with no feature calling it? | **Yes.** The first real caller is Milestone 4's orchestration. A demo feature now would be designed twice. PR 2's measurement exercises the real path end to end. |
 | Q3 | Does the gateway redact, or do callers pass already-redacted text? | **The gateway redacts.** No caller can forget it or pass the wrong text, and the pseudonym map lives exactly one call. |
 | Q4 | The provider's SDK, or `httpx2`? | **`httpx2`:** the same client and the same tested controls as the local model, and no new dependency. |
@@ -160,3 +179,4 @@ Nothing yet.
 | Q8 | One call per exchange for now? | **Yes.** A conversation that keeps placeholders stable across turns is designed with the first conversational feature (Milestone 5). |
 | Q9 | How long are audit rows kept? | **Until the account is deleted.** It's the person's record. Export and delete come with Milestone 9. |
 | Q10 | Any spending limit? | **Not in this spec.** Token counts are recorded per call, so a limit can be added later with real figures behind it. |
+| Q11 | When are placeholder variants rare enough to keep exact matching? | **When no variant appears in the run.** The dev split has 120 entries with 303 identifiers, so a 1% threshold would hinge on about three placeholders in a few replies: a threshold that small is noise. Any variant seen gets a rule, limited to issued placeholders, and a test with that exact form. |
