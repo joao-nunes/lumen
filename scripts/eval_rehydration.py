@@ -214,7 +214,7 @@ def report(
     rows: list[dict[str, object]],
     recording: Recording,
     outcomes: Outcomes,
-    audit: dict[Outcome, int],
+    audit: dict[str, int],
 ) -> None:
     forms = [PlaceholderForms(**f) for r in rows if isinstance(f := r["forms"], dict)]
     with_variant = sum(1 for f in forms if f.variants)
