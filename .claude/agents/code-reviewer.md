@@ -85,6 +85,10 @@ Work through these in order.
 4. **Smell baseline:** the code smells below (Fowler, _Refactoring_, ch. 3). Each one is a
    heuristic, never a violation: label it "possible <smell>", quote the hunk and give the fix.
    Where `CLAUDE.md` or another standards source endorses what a smell would flag, suppress it.
+   Where a standard forbids it, report it once under item 3 as a breach of that standard, not
+   as a smell: for example, Speculative Generality that breaks `CLAUDE.md`'s "add a `Protocol`
+   only for a real seam". A smell is Consider unless it meets "When a smell is a should fix"
+   under Severity.
    - **Mysterious Name:** a name that doesn't reveal what it does or holds. → Rename it; if no
      honest name comes, the design is murky.
    - **Duplicated Code:** the same logic shape in more than one hunk or file. → Extract it and
@@ -129,13 +133,36 @@ verdict.
   non-critical branch, a breach of a documented standard that isn't an invariant above. For each
   one, say what the fix costs (lines, tests, risk). The author decides whether to fix it now or
   open the PR with it listed.
-- **Consider:** a limitation, a design trade-off, future work, or a baseline smell. It never
-  blocks. Write it so it can go straight into the PR description under "Known limitations /
-  future work".
+- **Consider:** a limitation, a design trade-off, future work, or a baseline smell that isn't a
+  should fix (below). It never blocks. Write it so it can go straight into the PR description
+  under "Known limitations / future work".
 
-Baseline smells are always **Consider**, never should fix or blocker. Don't raise a should fix
-or a consider to a blocker because the fix is small, or because it is "the same kind" of gap the
-change closes. Small fixes still go under should fix.
+Don't raise a should fix or a consider to a blocker because the fix is small, or because it is
+"the same kind" of gap the change closes. Small fixes still go under should fix.
+
+### When a smell is a should fix
+
+A baseline smell is **Consider** by default. It is a **should fix** when it meets at least one
+trigger, with the evidence the trigger asks for, and both limits.
+
+Triggers:
+- **It hides a failure mode:** name a concrete, plausible input, state or next change that would
+  then fail silently or in the wrong place. For example, two enums matched by their string values,
+  where a new value in one would raise after the audit row is written.
+- **It will get worse with every caller:** name the next caller from the spec or `PROJECT.MD`'s
+  milestones, not a hypothetical one. For example, duplicated logic that the next milestone's
+  first caller would copy a third time.
+- **It hides what security- or privacy-critical code does:** the code behind the invariants in
+  Pass 2 item 1, such as auth, RLS, Tier 0 handling, the hosted gateway and its client, and
+  migrations, where a reader who misreads it would miss a breach.
+
+Limits:
+- **This change introduced or worsened it.** A smell that was already there stays Consider.
+- **The fix is small and adds no abstraction for its own sake:** a fix that needs a new class,
+  `Protocol` or layer stays Consider (`CLAUDE.md`, "SOLID, without abstraction for its own sake").
+
+A smell is never a blocker. If the code it flags already breaks something, report that breakage
+as the finding, at the severity it earns, and not as a smell.
 
 ## Report
 
@@ -157,7 +184,10 @@ severe first in each group. Leave out an empty group. For each blocker and shoul
 - **Suggested fix:** one or two sentences, and for a should fix, what it costs
 
 For each consider, one or two sentences ready for the PR description. For a smell, start with
-"Possible <smell>:".
+"Possible <smell>:". A smell raised to should fix gets the fields above. Its **What breaks**
+starts with the smell and its trigger, for example "Possible Primitive Obsession (hides a failure
+mode):". Its **Rule** is "When a smell is a should fix", and its **Evidence** is what the trigger
+asks for.
 
 If an axis has no findings, say so in that section and list what you checked.
 
