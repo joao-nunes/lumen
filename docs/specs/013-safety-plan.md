@@ -1,6 +1,6 @@
 # Spec 013: Safety plan and crisis resources
 
-**Status:** Draft. The owner decided Q1–Q9 (§6) before it was written, and Q10–Q13 after the first draft; Q14–Q16 (§8) are open, raised by the review of dda9132.
+**Status:** Draft. The owner decided Q1–Q9 (§6) before it was written, Q10–Q13 after the first draft, and Q14–Q16, raised by the review of dda9132. No question is open.
 **Builds on:** spec 001 (auth and the HTTP API), spec 005 (logging), spec 010 (personal context, the same kind of Tier 0 storage). This is the first of Milestone 4's three specs (Q1).
 
 ## 1. Goal
@@ -46,41 +46,41 @@ No model reads the plan in this spec, and none ever sends it anywhere: it is Tie
 ### 2.2 Crisis resources
 
 - **A fixed list, in the code** (Q4). It never depends on what a person typed, and always shows, with or without a plan. One file holds the list and its check date. The tests write every number out literally rather than importing the list, so changing a number fails a test until someone checks it and changes the test too.
-- **It lives in the web app, with no API call,** so the numbers don't depend on the plan's request succeeding. Today, when the API or the database is down, the signed-in pages don't render at all; Q14 decides what shows then.
+- **It lives in the web app, with no API call,** so the numbers don't depend on the plan's request succeeding. When the API or the database is down, the signed-in pages don't render at all, so the "couldn't be reached" screen shows the four services too (Q14).
 - **The list, as checked on 2026-12-05,** most urgent first. Every claim is quoted from the page linked beside it:
 
   | Service | Number | Hours | Source |
   |---|---|---|---|
-  | **112**, emergency | 112 | Always | [SNS 24, Aconselhamento psicológico](https://www.sns24.gov.pt/servico/aconselhamento-psicologico-no-sns-24/): "deve ligar imediatamente para o 112, o número de emergência médica, operado pelo INEM". *For the review: the wording "if you are in immediate danger".* |
-  | **Linha Nacional de Prevenção do Suicídio** | 1411 | "24h por dia, todos os dias do ano" | [SNS 24, Linha nacional de prevenção do suicídio](https://www.sns24.gov.pt/pt/servico/linha-nacional-de-prevencao-do-suicidio/). Free ("A linha é gratuita? Sim."). Answered by clinical psychologists and nurses specialised in mental health; for suicidal thoughts and self-harm. High-risk calls go to INEM's CODU. Minors need a parent's consent. |
+  | **112**, emergency | 112 | Always *(not quoted: for the review)* | [SNS 24, Aconselhamento psicológico](https://www.sns24.gov.pt/servico/aconselhamento-psicologico-no-sns-24/): "deve ligar imediatamente para o 112, o número de emergência médica, operado pelo INEM". *For the review: the wording "if you are in immediate danger".* |
+  | **Linha Nacional de Prevenção do Suicídio** | 1411 | "24h por dia, todos os dias do ano" | [SNS 24, Linha nacional de prevenção do suicídio](https://www.sns24.gov.pt/pt/servico/linha-nacional-de-prevencao-do-suicidio/). Free ("A linha é gratuita? Sim."). Answered by clinical psychologists and nurses specialised in mental health; for suicidal thoughts and self-harm. High-risk calls go to INEM's CODU. Minors may call ("Sim"), with a parent's consent. *For the review: whether to show this, so it doesn't discourage a minor from calling.* |
   | **SNS 24, psychological counselling** | 808 24 24 24, then option 4 | "24 horas por dia, 7 dias por semana" | [SNS 24, Aconselhamento psicológico](https://www.sns24.gov.pt/servico/aconselhamento-psicologico-no-sns-24/): "ligar … 808242424. Depois deve selecionar a opção 4"; also [gov.pt, 2023-09-04](https://portugal.gov.pt/pt/gc23/comunicacao/noticias/linha-de-apoio-psicologico-do-sns-24-ja-atendeu-mais-de-240-mil-chamadas). The page says the line "não é destinada ao atendimento direto de situações de risco de suicídio", and the 1411 page names 1411 as the right line for that. *For the review: whether to show it, given that.* |
-  | **SOS Voz Amiga** | 213 544 545, 912 802 669, 963 524 660, 930 712 500 | "Diariamente das 15h30 às 00h30" | [sosvozamiga.org, Contactos](https://www.sosvozamiga.org/contactos). Anonymous emotional support. The site labels the numbers "Chamada para rede fixa nacional" and "Chamada para rede móvel nacional": charged as a normal national call. *For the review: the cost wording.* |
+  | **SOS Voz Amiga** | 213 544 545, 912 802 669, 963 524 660, 930 712 500 | "Diariamente das 15h30 às 00h30" | [sosvozamiga.org, Contactos](https://www.sosvozamiga.org/contactos). Emotional support "sem constrangimentos e em anonimato" ([home page](https://www.sosvozamiga.org/)). The site labels the numbers "Chamada para rede fixa nacional" and "Chamada para rede móvel nacional": charged as a normal national call. *For the review: the cost wording.* |
 
-  Neither SNS 24 page shows a date, so their being current rests on the check date and the staleness test below.
+  Hours are Lisbon time, shown as text and never converted. Neither SNS 24 page shows a date, so their being current rests on the check date and the staleness test below.
 - **Every number is a tap-to-call link** (`tel:+351…`, or `tel:112` and `tel:1411`).
-- **The list goes stale on purpose.** A test fails when its check date is more than 6 months old (Q11), so someone checks every number again, as `osv-scanner.toml` exceptions expire. It also runs in the daily scheduled CI job, next to `make audit`, so a stale list is caught even when nothing is merged.
+- **The list goes stale on purpose.** A pure function takes the check date and today's date (Lisbon) and says whether the list is stale: fresh up to the same calendar day 6 months later, stale from the next day (Q11). A live test calls it with the real date and fails when it's stale, so someone checks every number again, as `osv-scanner.toml` exceptions expire. It also runs in the daily scheduled CI job, next to `make audit`, so a stale list is caught even when nothing is merged.
 - **Not listed:** lines for a narrower audience (students, children) or with numbers that differ between sources, such as Conversa Amiga's. A line is added only with an official page behind it.
 
 ### 2.3 Storage
 
 - **A new table `safety_plans`:** `user_id` (primary key, `ON DELETE CASCADE`), `sections` (JSONB: each section key to its list of items), `updated_at`. One row per person, created by the first save.
 - **Forced RLS** with a `user_isolation` policy (`USING` and `WITH CHECK`), and grants to `lumen_app` of `SELECT`, `INSERT`, `UPDATE` and `DELETE`, as CLAUDE.md requires. Deleting the plan is the person's right, unlike the audit log.
-- **The API validates the shape,** and a database `CHECK` backs it, as spec 010's did: exactly the six keys, each a list. The item limits are checked in the API.
+- **The API validates the shape,** and a database `CHECK` backs it, as spec 010's did: exactly the six keys, each a list. The item limits are checked in the API, counting characters as Unicode code points; the web app counts the same way.
 
 ### 2.4 API
 
 - `GET /api/safety-plan`: `{"sections": {"warning_signs": [...], ...}, "updated_at": "…"}`, with all six keys always present. A person with no plan gets six empty lists and `updated_at: null`.
-- `PUT /api/safety-plan` with `{"sections": {...}}` replaces the plan. Every key must be present; an unknown key, an empty item or an item over the limits is `422 invalid_request`, the API's existing validation error, and nothing is saved. Whether items are trimmed, and what saving six empty lists does, are Q15 and Q16.
+- `PUT /api/safety-plan` with `{"sections": {...}}` replaces the plan and returns `200` with the same body as `GET`. Every key must be present; an unknown key, an empty item or an item over the limits is `422 invalid_request`, the API's existing validation error, and nothing is saved. Items are trimmed of leading and trailing spaces before validation and storage (Q15). Saving six empty lists deletes the plan, as `DELETE` does (Q16).
 - `DELETE /api/safety-plan` removes it; `GET` then returns the empty plan. Deleting when there's no plan is a `204` too.
 - Times are UTC, in ISO 8601, as everywhere else.
 
 ### 2.5 The web app
 
 - **"Safety plan" in the header** (Q6), next to Personal context and Privacy, opens `/safety-plan`: the person's plan, an "Edit" mode, and the crisis resources.
-- **"Need help now?" on every signed-in page** (Q6), visually distinct in the header, opens `/help`: the crisis resources first, then the person's own plan. If the plan can't be loaded, the resources still show, with a line saying the plan couldn't be loaded. What shows when the whole app can't reach the API, so no page renders at all, is Q14.
+- **"Need help now?" on every signed-in page** (Q6), placed in `AuthenticatedLayout` so a new route can't miss it, visually distinct in the header, opens `/help`: the crisis resources first, then the person's own plan. If the plan can't be loaded, the resources still show, with a line saying the plan couldn't be loaded. When the whole app can't reach the API, the "couldn't be reached" screen shows the four services (Q14); the plan stays behind sign-in.
 - **Each crisis service shows its name, every number as visible text, its hours and any menu step** ("then press 4"), with each number also a `tel:` link. On a desktop a `tel:` link may do nothing, and a person calling at 01:00 needs to know SOS Voz Amiga is closed.
 - **Every item input has spellcheck off,** as the personal-context box does (spec 010 §7): some browsers' enhanced spellcheck sends typed text to an online service, and the plan is Tier 0.
-- **Phone numbers in items become tap-to-call links** (Q8): a Portuguese number of 9 digits starting with 2 or 9, with or without `+351` or spaces, and 112 and 1411. Everything else stays plain text, rendered by React as text, never as HTML.
+- **Phone numbers in items become tap-to-call links** (Q8): a Portuguese number of 9 digits starting with 2, 8 or 9 (so `808 24 24 24` and 800 numbers count), with or without `+351` or `00351`, written with spaces, dots or hyphens or none; and 112 and 1411. Everything else stays plain text, rendered by React as text, never as HTML.
 - **An empty plan** shows the resources and an invitation to write the plan, suggesting doing it with a therapist.
 - **Printing** (Q9): a print stylesheet hides the header and buttons and prints the plan and the resources.
 - **Nothing is shown when signed out** (Q6).
@@ -97,21 +97,21 @@ One implementation PR after this spec is approved: the table, the API, both page
 ## 3. Acceptance criteria
 
 - **AC-1 (a new person):** `GET /api/safety-plan` returns six empty lists and `updated_at: null`. `/safety-plan` shows the four crisis resources and the invitation.
-- **AC-2 (save and read back):** `PUT` with `people_to_ask: ["My sister Rita, 912 345 678"]` and the other five empty, then `GET`, returns exactly that, with `updated_at` from the injected clock. A second `PUT` replaces it entirely. The examples for Q15 and Q16 join this criterion once they're decided.
+- **AC-2 (save and read back):** `PUT` with `people_to_ask: ["My sister Rita, 912 345 678"]` and the other five empty, then `GET`, returns exactly that, with `updated_at` from the injected clock. A second `PUT` replaces it entirely. `"  Rita  "` is stored and returned as `"Rita"` (Q15). A `PUT` with six empty lists, then `GET`, returns six empty lists and `updated_at: null`, and the row is gone (Q16).
 - **AC-3 (validation):** each of: a missing key, an unknown key, an empty or whitespace-only item, an item of 301 characters, a section of 21 items, a non-string item: `422 invalid_request`, and the saved plan is unchanged, not partly saved.
-- **AC-4 (isolation):** as `lumen_app`, one person can't read, insert, update or delete another's plan (RLS, as spec 012's AC-10).
+- **AC-4 (isolation):** `test_every_user_owned_table_is_protected_and_runtime_roles_cannot_bypass_it` covers the new table; as `lumen_app`, one person can't read, insert, update or delete another's plan (RLS, as spec 012's AC-10).
 - **AC-5 (delete):** `DELETE` then `GET` returns the empty plan; the row is gone. `DELETE` with no plan is `204`.
 - **AC-6 (with the account):** deleting the `users` row removes the plan (`ON DELETE CASCADE`). Deleting an account is Milestone 9's work (spec 001's non-goals), as in spec 012 §2.4.
-- **AC-7 (help from anywhere):** every signed-in page has "Need help now?", and no signed-out page does. `/help` shows the four services, each with its name, every number from §2.2 written out in the test as visible text and as a `tel:` link, its hours, and "then press 4" for SNS 24; then the person's plan. When the plan's request fails, the services still show with the "couldn't be loaded" line.
-- **AC-8 (numbers as links, text as text):** in items, `912 345 678`, `+351 213 544 545`, `112` and `1411` become `tel:` links; `<b>Rita</b>` shows as those characters, not bold; `Room 1412` and `2025` stay plain text. Every item input has spellcheck off.
-- **AC-9 (the list goes stale):** with the clock more than 6 months past the check date, the crisis-list test fails.
+- **AC-7 (help from anywhere):** every signed-in page has "Need help now?", and no signed-out page does. `/help` shows the four services, each with its name, every number from §2.2 written out in the test as visible text and as a `tel:` link, its hours, and "then press 4" for SNS 24; then the person's plan. When the plan's request fails, the services still show with the "couldn't be loaded" line. With `/auth/me` failing, the "couldn't be reached" screen shows the four services, and nothing of the person's plan (Q14).
+- **AC-8 (numbers as links, text as text):** in items, `912 345 678`, `912-345-678`, `+351 213 544 545`, `808 24 24 24`, `112` and `1411` become `tel:` links; `<b>Rita</b>` shows as those characters, not bold; `Room 1412` and `2025` stay plain text. Every item input has spellcheck off.
+- **AC-9 (the list goes stale):** with dates injected, a list checked on 2026-12-05 is fresh on 2027-06-05 and stale on 2027-06-06. The live test calls the same function with the real date, in CI and in the daily job.
 - **AC-10 (stays where it's put):** a `PUT` with a marker string in an item, including a rejected one, leaves no trace of it in any log line, any error message, or any table other than `safety_plans`, as spec 010's AC-4.
 
 **Untested by justification:** the print stylesheet (CSS only; checked by printing the page once, recorded in §7); the wording itself, which the professional review covers.
 
 ## 4. Mutation check
 
-A `safety` group in `make mutate`, because this is what a person sees in a crisis:
+A `safety` group in `make mutate`, because this is what a person sees in a crisis. Most of these mutants are in the web app, so the implementation teaches `scripts/mutate.py` to run the web tests (`pnpm test`) for a mutant in `web/`, not only pytest:
 - the `user_isolation` policy's `WITH CHECK` relaxed to `true`
 - the `DELETE` grant removed
 - a validation limit removed, or an empty item accepted
@@ -122,6 +122,7 @@ A `safety` group in `make mutate`, because this is what a person sees in a crisi
 - `ON DELETE CASCADE` dropped
 - a rejected `PUT` that saves part of the plan
 - "Need help now?" missing from a page, or shown when signed out
+- the services missing from the "couldn't be reached" screen
 - the staleness check disabled
 - spellcheck left on in an item input
 
@@ -148,6 +149,9 @@ A `safety` group in `make mutate`, because this is what a person sees in a crisi
 | Q11 | When does the crisis list go stale? | **6 months after its check date.** A wrong number is the worst failure this page can have; changes of number are usually announced well ahead. (owner, 2026-12-05) |
 | Q12 | Are names in the plan replaced in redaction, like the personal context's? | **Not in this spec.** Nothing hosted reads text near the plan yet; spec 014 decides it, where the gate and the plan first meet. (owner, 2026-12-05) |
 | Q13 | The pages' language? | **English, like the rest of the app, with each service's Portuguese name.** Translating the app is its own decision; the reviewer can say whether the help page needs Portuguese sooner. (owner, 2026-12-05) |
+| Q14 | What shows when the app can't reach the API at all? | **The four crisis services, on the "couldn't be reached" screen.** They're public numbers built into the web app, with nothing of the person's in them, so this keeps Q6: the plan stays behind sign-in. (owner, 2026-12-05) |
+| Q15 | Are items trimmed? | **Yes,** before validation and storage, as spec 010 does. (owner, 2026-12-05) |
+| Q16 | What does saving six empty lists do? | **It deletes the plan,** as `DELETE` does and as spec 010 does for empty text. (owner, 2026-12-05) |
 
 ## 7. Added during implementation (for review)
 
@@ -155,8 +159,4 @@ Nothing yet.
 
 ## 8. Open questions
 
-Raised by the review of dda9132.
-
-- **Q14: What shows when the app can't reach the API at all?** Sessions live in the database, so when the API or the database is down, the signed-in layout shows only "Lumen couldn't be reached", with no header and no "Need help now?". The footer's "If you are in danger, contact your local emergency number" is the only help then. *Recommended: show the four crisis services in that "couldn't be reached" state too.* They're public numbers, built into the web app, with nothing of the person's in them, so showing them without a session doesn't break Q6, which keeps the person's plan behind sign-in. An AC then covers it: with `/auth/me` failing, the services show.
-- **Q15: Are items trimmed?** *Recommended: yes, leading and trailing spaces are removed before validation and storage,* as spec 010 does for the personal context, so `"  Rita  "` is stored as `"Rita"`.
-- **Q16: What does saving six empty lists do?** *Recommended: it deletes the plan, as `DELETE` does,* so `GET` returns `updated_at: null`, as spec 010 does for empty text. An empty plan and no plan then look the same, which is what the person sees anyway.
+None. Q14–Q16 came from the review of dda9132 and are decided in §6.
