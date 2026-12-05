@@ -1,4 +1,4 @@
-.PHONY: check audit test e2e mutate eval-extraction eval-redaction dev run schema check-schema
+.PHONY: check audit test e2e mutate eval-extraction eval-redaction eval-rehydration dev run schema check-schema
 
 WEB := pnpm --dir web
 # --no-access-log: uvicorn's access log records client IP addresses, which Lumen never stores.
@@ -42,6 +42,11 @@ eval-extraction:
 # The same for redaction (spec 011 §2.6): every bar applies to each language separately.
 eval-redaction:
 	uv run python scripts/eval_redaction.py --model $(MODEL) --split $(SPLIT) $(ARGS)
+
+# How the hosted model writes placeholders back (spec 012 §2.5). Sends the redaction set's
+# synthetic dev entries to the hosted model, so it needs HOSTED_API_KEY, Ollama and the db.
+eval-rehydration:
+	uv run python scripts/eval_rehydration.py
 
 # Development: the API on :8000 and Vite on http://localhost:5173, both reloading on changes.
 dev:

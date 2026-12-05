@@ -22,11 +22,11 @@ from lumen.db.session import make_session_factory
 from lumen.domain.hosted import Feature
 from lumen.privacy.hosted import (
     HostedGateway,
-    HostedReply,
     HostedUnavailableError,
     Reason,
     load_instructions,
 )
+from lumen.privacy.provider import HostedReply, MalformedReplyError
 from lumen.privacy.redaction import Redactor
 from tests.conftest import as_role
 from tests.db.factories import new_user
@@ -297,6 +297,7 @@ def test_ac6_failed_redaction_sends_nothing(
             (None, None),
         ),
         (lambda m: setattr(m, "reply", HostedReply("  ", 7, 0)), "bad_reply", (7, 0)),
+        (lambda m: setattr(m, "error", MalformedReplyError()), "bad_reply", (None, None)),
     ],
 )
 def test_ac7_a_failed_call_is_recorded_with_what_was_sent(
