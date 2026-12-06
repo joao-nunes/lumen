@@ -36,6 +36,7 @@ from lumen.domain.checkin import CheckinMode
 from lumen.domain.context import MAX_CONTEXT_LENGTH
 from lumen.domain.dimensions import SCALE_MAX, SCALE_MIN, Dimension
 from lumen.domain.hosted import Feature, Outcome
+from lumen.domain.safety_plan import SECTIONS
 
 # Deterministic constraint names, so Alembic migrations are stable and readable.
 NAMING_CONVENTION = {
@@ -187,6 +188,29 @@ class UserSettings(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     local_only: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+def _sections_shape(keys: tuple[str, ...]) -> str:
+    """Exactly these keys, each holding a list (spec 013 §2.3). Items are checked by the API."""
+    listed = ", ".join(f"'{key}'" for key in keys)
+    each_a_list = " AND ".join(f"jsonb_typeof(sections -> '{key}') = 'array'" for key in keys)
+    return (
+        f"jsonb_typeof(sections) = 'object' AND sections ?& ARRAY[{listed}] "
+        f"AND sections - ARRAY[{listed}] = '{{}}'::jsonb AND {each_a_list}"
+    )
+
+
+class SafetyPlan(Base):
+    """A person's safety plan (spec 013). Tier 0: shown only to its owner, never to a model."""
+
+    __tablename__ = "safety_plans"
+    __table_args__ = (CheckConstraint(_sections_shape(SECTIONS), name="sections_shape"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    sections: Mapped[dict[str, list[str]]] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

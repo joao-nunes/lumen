@@ -132,6 +132,9 @@ Everything except register, login and logout needs a session. `PUT` and the pass
 | `GET /api/overview?end={date}` | `200` | See below. `end` is required and has no limit, so future dates work. |
 | `GET /api/context` | `200` | `{"text": "..."}`, the person's personal context, or `""` (spec 010). |
 | `PUT /api/context` | `200` | `{"text": "..."}`, trimmed, at most 750 characters. Empty text deletes it. |
+| `GET /api/safety-plan` | `200` | `{"sections": {...}, "updated_at": "..."}` (spec 013): six keys, `warning_signs`, `coping_strategies`, `distractions`, `people_to_ask`, `professionals`, `safe_environment`, each a list of items. No plan: six empty lists and `updated_at: null`. |
+| `PUT /api/safety-plan` | `200` | `{"sections": {...}}` with all six keys; returns the `GET` body. At most 20 items per section and 300 code points per item, trimmed; an empty item or unknown key is a `422`. Six empty lists delete the plan. |
+| `DELETE /api/safety-plan` | `204` | Deletes the plan, also when there is none. |
 | `GET /api/settings/privacy` | `200` | `{"local_only": true, "server_local_only": false}` (spec 012). A new person is local-only. |
 | `PUT /api/settings/privacy` | `200` | `{"local_only": false}`, a JSON boolean. Saved even when the server forces local-only. |
 | `GET /api/hosted-calls?cursor=...` | `200` | `{"calls": [...], "next": "..."}`: the person's audit log, newest first, 50 per page. Pass `next` back as `cursor`; it's `null` on the last page. |

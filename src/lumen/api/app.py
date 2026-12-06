@@ -20,6 +20,7 @@ from lumen.api.routes.checkins import router as checkins_router
 from lumen.api.routes.context import router as context_router
 from lumen.api.routes.overview import router as overview_router
 from lumen.api.routes.privacy import router as privacy_router
+from lumen.api.routes.safety_plan import router as safety_plan_router
 from lumen.api.web import WebApp
 from lumen.auth.policy import SessionPolicy
 from lumen.auth.rate_limit import LoginRateLimiter, PasswordChangeRateLimiter
@@ -87,6 +88,7 @@ def create_app(
     app.include_router(checkins_router)
     app.include_router(overview_router)
     app.include_router(context_router)
+    app.include_router(safety_plan_router)
     app.include_router(privacy_router)
     if settings.web_dist is not None:
         # An empty WEB_DIST means the current directory, which must never be published.
