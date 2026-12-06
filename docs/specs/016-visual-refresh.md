@@ -1,6 +1,6 @@
 # Spec 016: Visual refresh
 
-**Status:** Draft. The owner decided Q1–Q3 (§6) before it was written and Q4–Q6 after the first draft. No question is open.
+**Status:** Draft. The owner decided Q1–Q3 (§6) before it was written, Q4–Q6 after the first draft and Q7 after its review. No question is open.
 **Builds on:** spec 002 (the web app and its palette), spec 003 (the Content-Security-Policy), spec 013 (the safety plan and help pages, PR #97). Numbered 016 because 014 and 015 are reserved for Milestone 4 (spec 013 Q1).
 
 ## 1. Goal
@@ -18,18 +18,18 @@ Lumen's pages work, but they look unfinished: the browser's own small selects an
 
 ### 2.1 Tokens
 
-All in `global.css`, as `light-dark()` pairs like the existing ones:
+All in `global.css`. The colours are `light-dark()` pairs like the existing ones; `--radius-s` and `--radius-m` are plain lengths, and `--shadow` isn't a colour, so it takes its dark value from the `:root[data-theme="dark"]` block:
 
 | Token | Light | Dark | Used for |
 |---|---|---|---|
 | `--surface` | `#ffffff` (Q4) | `#2e2c2a` | cards, inputs |
 | `--surface-selected` | `#efe9e3` | `#3a3734` | a checked score row, the current page in the header |
-| `--control-border` | `#8f877f` | `#857d76` | the outline of text boxes, selects, radios, checkboxes and secondary buttons |
+| `--control-border` | `#8f877f` | `#857d76` | the outline of text boxes, selects and secondary buttons |
 | `--focus` | `var(--text)` | `var(--text)` | the keyboard focus ring |
 | `--radius-s`, `--radius-m` | `0.5rem`, `0.75rem` | same | inputs and buttons; cards |
-| `--shadow` | a soft shadow | `none` | cards in the light theme; the dark theme uses the border alone |
+| `--shadow` | `0 1px 2px rgb(56 56 56 / 0.06), 0 2px 8px rgb(56 56 56 / 0.06)` | `none` | cards in the light theme; the dark theme uses the border alone |
 
-`--border` keeps its colour for dividers and card edges, which aren't controls.
+`--border` keeps its colour for dividers and card edges, which aren't controls. **Radios and checkboxes stay the browser's own** (Q7), coloured by today's `accent-color: var(--text)`: drawing them in CSS would change how they show in forced-colours mode and put their ring on `--surface-selected` at 2.94:1.
 
 ### 2.2 Components
 
@@ -41,7 +41,7 @@ All in `global.css`, as `light-dark()` pairs like the existing ones:
   - **Secondary,** outlined in `--control-border` on `--surface`: every other button, such as Edit, Cancel, Print, Log out, Show older, Dark mode and Suggest scores (Q6).
   Disabled buttons keep their shape and lose contrast, with `cursor: not-allowed`.
 - **Inputs and selects:** `--surface`, a 1px `--control-border`, `--radius-s`, comfortable padding, the app's font size, and the full width of their column where they hold free text.
-- **Header on one row:** "Lumen" as a text wordmark (Q5), then the navigation, then "Need help now?" and the account (email and Log out), wrapping on a narrow screen. The current page's link has `--surface-selected` and `aria-current="page"` (which `NavLink` already sets). "Need help now?" stays visually distinct (spec 013 §2.5).
+- **Header on one row:** "Lumen" as a text wordmark (Q5), a plain `Link` to `/` that is never marked as the current page (a `NavLink` would give the check-in page two), then the navigation, then "Need help now?" and the account (email and Log out), wrapping on a narrow screen. The current page's link has `--surface-selected` and `aria-current="page"` (which `NavLink` already sets). "Need help now?" stays visually distinct (spec 013 §2.5).
 - **Type and spacing:** one type scale (page title, card title, body, small) and a spacing scale in `rem`, used by every screen's module instead of one-off values.
 
 ### 2.3 Accessibility
@@ -49,11 +49,11 @@ All in `global.css`, as `light-dark()` pairs like the existing ones:
 - **Contrast, both themes:** text and muted text at least 4.5:1 on `--background`, `--surface` and `--surface-selected`; `--control-border` and `--focus` at least 3:1 on `--background` and `--surface` (WCAG 1.4.3, 1.4.11). The values in §2.1 meet these: `--control-border` is 3.39:1 and 3.54:1 light, 3.78:1 and 3.44:1 dark; muted text on `--surface-selected` is 5.15:1 light and 5.27:1 dark.
 - **Keyboard focus is always visible:** a 2px `--focus` outline with an offset on `:focus-visible`, for links, buttons, inputs, selects, radios and checkboxes. Nothing sets `outline: none` without a replacement.
 - **Target size:** buttons, links in the header and score rows are at least 24 by 24 CSS pixels (WCAG 2.5.8).
-- **Motion:** any transition (hover colours) is off under `prefers-reduced-motion: reduce`.
+- **Motion:** any transition (hover colours) is off under `prefers-reduced-motion: reduce`. Untested by justification: it's one media query, checked in review.
 
 ### 2.4 Constraints
 
-- **CSP unchanged** (spec 003): styles stay in `global.css` and CSS modules, with no inline `style` attributes and no new origins.
+- **CSP unchanged** (spec 003): styles stay in `global.css` and CSS modules, with no inline `style` attributes, no React `style` prop and no new origins. The CSP doesn't block a `style` prop, because React sets it through the DOM, so ESLint forbids it (AC-7).
 - **Print unchanged** (spec 013 Q9 and §7): the header and buttons stay hidden; cards print without shadows.
 - **Charts:** the Overview's chart and heatmap keep their colours and labels; only their surrounding cards change.
 
@@ -65,11 +65,11 @@ One implementation PR on a branch from `feat/013-safety-plan`, so the safety and
 
 - **AC-1 (contrast, measured):** a web test reads the tokens from `global.css` and computes, for each theme, every pair in §2.3; each meets its minimum. With today's `--border` as the control outline, the test fails at 1.46:1.
 - **AC-2 (behaviour unchanged):** every existing web test and `make e2e` pass without changing a role, name or step.
-- **AC-3 (focus visible):** in e2e, under the real CSP, tabbing to a header link, a text box, a select, a radio, a checkbox and each kind of button gives each a computed `outline-style` other than `none` and an `outline-width` of at least 2px.
+- **AC-3 (focus visible):** in e2e, under the real CSP and in both themes, tabbing to a header link, a text box, a select, a radio, a checkbox and each kind of button gives each a computed `outline-style` other than `none`, an `outline-width` of at least 2px, and an `outline-color` equal to `--focus` as the browser resolves it in that theme.
 - **AC-4 (target size):** in e2e, every button, every header link and every score row on the check-in page, and every button in the safety plan's Edit mode (where the quiet Add item and Remove have no box of their own), is at least 24 by 24 pixels.
-- **AC-5 (selected row):** in e2e, checking "Low" under Mood gives its row the `--surface-selected` background, and the other rows keep `--surface`.
-- **AC-6 (the current page):** in e2e, on `/overview` the Overview link has `aria-current="page"` and the `--surface-selected` background; Check-in doesn't.
-- **AC-7 (no new dependencies, no CSP violation):** `web/package.json`'s dependencies are unchanged, and the e2e run records no CSP violation (as spec 002's AC-9 already checks).
+- **AC-5 (selected row):** in e2e, in both themes, checking "Low" under Mood makes its row's computed background equal `--surface-selected` as the browser resolves it in that theme, and no other row's. A token is resolved by reading the computed `background-color` of a probe element styled with it, since `getPropertyValue` returns the unresolved `light-dark(...)` text.
+- **AC-6 (the current page):** in e2e, on `/overview` the Overview link has `aria-current="page"` and the resolved `--surface-selected` background; Check-in doesn't. On `/`, exactly one link has `aria-current="page"`, Check-in, and the wordmark has neither.
+- **AC-7 (no new dependencies, no inline style):** `web/package.json`'s dependencies are unchanged; the e2e run records no CSP violation (as spec 002's AC-9 already checks); and ESLint, through core `no-restricted-syntax` on `JSXAttribute[name.name='style']`, fails `make check` on any `style` prop in `web/src`.
 - **AC-8 (print):** `/safety-plan` and `/help` printed once in Chromium as in spec 013 §7, with the result recorded in §7 here.
 
 Untested by justification: the look itself (spacing, radii, shadow, type scale) is judged by the owner from the PR's screenshots; a pixel-snapshot test would fail on every font-rendering difference and catch nothing a person wouldn't.
@@ -80,11 +80,11 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 - `--control-border` set back to `--border`'s colours, so AC-1 fails
 - muted text lightened below 4.5:1 on `--surface-selected`
 
-`make mutate` doesn't run the e2e tests, so the faults only they catch are injected by hand once, each run against `make e2e` and reverted, with the result recorded in §7: the `:focus-visible` outline removed (AC-3), the quiet buttons' padding removed (AC-4), and the checked row's background removed (AC-5).
+`make mutate` doesn't run the e2e tests, so the faults only they catch are injected by hand once, each run against `make e2e` and reverted, with the result recorded in §7: the `:focus-visible` outline removed (AC-3), the quiet buttons' padding removed (AC-4), the checked row's background removed (AC-5), and the current page's background removed (AC-6). A `style` prop added to one card fails `make check` (AC-7).
 
-## 5. Delivery
+## 5. Plan
 
-1. This spec, with the owner's answers to §8.
+1. This spec, with the owner's answers in §6.
 2. The implementation PR of §2.5.
 
 ## 6. Decisions
@@ -97,6 +97,7 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 | Q4 | Cards on pure white in the light theme, or on a stone tint? | **White (`#ffffff`):** the most contrast for text (11.7:1) and the clearest card edge; a tint close to `#fcfaf6` would barely show. (owner, 2026-12-06) |
 | Q5 | A "Lumen" text wordmark at the start of the header? | **Yes,** as plain text in the app's font, linking to Check-in. (owner, 2026-12-06) |
 | Q6 | Is "Suggest scores" primary or secondary? | **Secondary,** so Save check-in is the check-in page's one dark button. (owner, 2026-12-06) |
+| Q7 | Do radios and checkboxes get `--control-border`, drawn in CSS? | **No, they stay the browser's own** with `accent-color`; `--control-border` covers text boxes, selects and secondary buttons. (owner, 2026-12-06, from the review of 92087a3) |
 
 ## 7. Added during implementation (for review)
 
@@ -104,4 +105,4 @@ Nothing yet.
 
 ## 8. Open questions
 
-None. Q4–Q6 were decided after the first draft (§6).
+None. Q4–Q6 were decided after the first draft and Q7 after its review (§6).
