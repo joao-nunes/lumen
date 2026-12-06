@@ -1,6 +1,6 @@
 # Spec 016: Visual refresh
 
-**Status:** Draft. The owner decided Q1–Q3 (§6) before it was written, Q4–Q6 after the first draft and Q7 after its review. No question is open.
+**Status:** Approved, 2026-12-06 (PR #98; decisions in §6, implementation additions in §7).
 **Builds on:** spec 002 (the web app and its palette), spec 003 (the Content-Security-Policy), spec 013 (the safety plan and help pages, PR #97). Numbered 016 because 014 and 015 are reserved for Milestone 4 (spec 013 Q1).
 
 ## 1. Goal
@@ -101,7 +101,19 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 
 ## 7. Added during implementation (for review)
 
-Nothing yet.
+### Checks
+
+- **Fault injection (§4), 2026-12-06.** `make mutate GROUPS="style"`: 2/2 caught (control outlines back to the divider colour; muted text too light on a selected row). By hand, each run against the e2e style tests and reverted, each caught by its own test only: the focus ring removed (AC-3), the quiet buttons' padding removed (AC-4), the checked row's background removed (AC-5), the current page's background removed (AC-6). A `style` prop added to a card fails ESLint (AC-7).
+- **Print (AC-8), 2026-12-06,** in Chromium (print media, A4): `/safety-plan` and `/help` print the plan and the four services with the check date; no header, buttons or shadows, and the cards print as outlined boxes.
+- **Before the restyle,** AC-1 failed on the missing tokens, and AC-3, AC-5 and AC-6 failed in e2e (the browser's 1px focus ring, no checked-row background, no wordmark). AC-4 passed already: it guards the restyle, and its fault above shows it bites.
+
+### Choices made while implementing
+
+1. **The header wraps into two rows at Lumen's 48rem column,** not one: the wordmark and navigation on the first, then "Need help now?" on the left and the account on the right. All of them on one row needs about 72rem; widening the column for the header alone, or hiding the email, would change more than the look. For the owner to judge from the screenshots; §2.2 says "one row, wrapping on a narrow screen".
+2. **Primary buttons are a form's submit, plus a global `primary` class** for "Allow hosted calls", which is a plain button. Secondary is every other button's default; `.quiet` lives in the safety plan's module, its only user.
+3. **Tags became pills** (a rounded outline, tinted when checked), the same idea as the score rows; §2.2 names only the cards for Tags.
+4. **The spacing and type scales** are `--space-1` to `--space-7` (0.25rem to 2rem) and `--text-sm`, `--text-md`, `--text-lg`, `--text-xl`. Every module uses them where a value matches a step; a few optical values between steps stay literal (0.125rem, 0.3125rem, 0.375rem and 0.625rem paddings, the login card's 1.75rem and 3rem margins, the 1.125rem numbers).
+5. **Score rows and nav links tint lightly on hover,** half of `--surface-selected`, so a row reads as clickable before it's checked.
 
 ## 8. Open questions
 

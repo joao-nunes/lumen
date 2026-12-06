@@ -1,23 +1,47 @@
 .editor {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .section {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-5);
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.section legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.section legend + * {
+  clear: both;
+}
+
+.quiet {
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .item {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   width: 100%;
 }
 
@@ -29,11 +53,11 @@
 .note {
   margin: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }

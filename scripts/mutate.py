@@ -89,6 +89,7 @@ ROUTES_SAFETY = API + "routes/safety_plan.py"
 WEB_SAFETY = "web/src/safety/"
 WEB_SCREENS = "web/src/screens/"
 LAYOUT = WEB_SCREENS + "AuthenticatedLayout.tsx"
+GLOBAL_CSS = "web/src/global.css"
 LOG_MIDDLEWARE = (
     "    app.add_middleware(RequestLogMiddleware, log=EventLog(clock) if log is None else log)\n"
 )
@@ -2508,6 +2509,22 @@ GROUPS: dict[str, list[Mutant]] = {
             "the list goes stale a day late",
             "  const lastDay = Math.min(day, daysInMonth);\n",
             "  const lastDay = Math.min(day, daysInMonth) + 1;\n",
+        ),
+    ],
+    "style": [
+        # Spec 016 §4: the palette's contrast, measured by AC-1. Faults only e2e catches (the focus
+        # ring, target sizes, the checked row, the current page) are injected by hand (spec §7).
+        Mutant(
+            GLOBAL_CSS,
+            "control outlines back to the divider colour",
+            "  --control-border: light-dark(#8f877f, #857d76);\n",
+            "  --control-border: light-dark(#d8d0c8, #45423f);\n",
+        ),
+        Mutant(
+            GLOBAL_CSS,
+            "muted text too light on a selected row",
+            "  --muted: light-dark(#66605a, #b3aca5);\n",
+            "  --muted: light-dark(#8a837c, #b3aca5);\n",
         ),
     ],
 }
