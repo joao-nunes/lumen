@@ -44,3 +44,11 @@
   border: 1px dashed var(--border);
   border-radius: 0.5rem;
 }
+
+/* A section's title never prints at the foot of a page with its items on the next. */
+@media print {
+  .service,
+  .plan section {
+    break-inside: avoid;
+  }
+}

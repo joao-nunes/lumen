@@ -28,8 +28,12 @@ const SERVICES = [
   },
 ];
 
-/** The four services, in order, each with its name, numbers as text and tel: links, and hours. */
+/**
+ * The four services, in order, each with its name, numbers as text and tel: links, and hours;
+ * then the check date with its year, so someone on an older build can judge the numbers.
+ */
 export function expectCrisisServices(): void {
+  expect(screen.getByText("Numbers and hours checked on 5 December 2026.")).toBeTruthy();
   const items = within(screen.getByRole("list", { name: "Crisis services" })).getAllByRole(
     "listitem",
   );

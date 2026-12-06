@@ -25,3 +25,10 @@
   border-radius: 1rem;
   font-weight: 600;
 }
+
+/* Spec 013 Q9: the plan prints without the app's navigation. */
+@media print {
+  .header {
+    display: none;
+  }
+}

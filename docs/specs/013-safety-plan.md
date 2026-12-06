@@ -167,6 +167,10 @@ A `safety` group in `make mutate`, because this is what a person sees in a crisi
 
 **Not yet done.** Before the implementation PR merges, the owner records here: the date, the reviewer's role (no name), what they reviewed and what changed. The wording to review: the section titles and help in `web/src/safety/sections.ts`, the services' descriptions in `web/src/safety/crisisResources.ts`, the empty-plan invitation in `web/src/safety/PlanView.tsx`, and the pages' introductions in `web/src/screens/SafetyPlanScreen.tsx` and `HelpScreen.tsx`. The "For the review" notes in §2.2 travel with it.
 
+### Print check (§3)
+
+Checked 2026-12-06 in Chromium (Playwright, print media, A4): `/safety-plan` and `/help` with a three-section plan. Both print the plan and the four services with every number, hours and "then press 4", and the check date; no header, navigation or buttons. The first print found two bugs, both fixed: the header still printed (the global `header` rule lost to the layout's `.header` class), and the check date had no year ("5 December"). A section's title now stays on the same page as its items. The footer's "Lumen is not a crisis service…" line prints, on purpose.
+
 ### Choices made while implementing
 
 1. **One definition of whitespace: the Unicode `White_Space` property.** The API's trimming (pydantic's `strip_whitespace`) removes exactly those characters, checked over the Basic Multilingual Plane. JavaScript's `trim()` differs on two (it keeps U+0085 and removes U+FEFF), so the web app tests blankness with `/^\p{White_Space}*$/u` instead. AC-3's web test pastes an item of only U+0085, which the web app drops; a mutant uses `\s` instead and is caught.
@@ -177,7 +181,9 @@ A `safety` group in `make mutate`, because this is what a person sees in a crisi
 6. **The services show their check date** ("Numbers and hours checked on 5 December 2026."), so someone on an older build can judge them (from the review of 1e13ccc).
 7. **The staleness test runs in its own job in `security.yml`,** next to `make audit`, so it runs on every pull request, every push to `master` and daily.
 8. **`/help` opens with "If you are in immediate danger, call 112."** above the services; the empty plan on `/help` links to `/safety-plan`. Both are for the review.
-9. **AC-7's "every signed-in page" test lists the paths** rather than reading them from the router: the link lives in `AuthenticatedLayout`, so a new route inside it gets the link, and the mutant that drops it fails every path.
+9. **The plan's view shows only sections with items,** on `/safety-plan`, `/help` and in print; an empty plan shows the invitation instead. For the review: whether a crisis view should list every section, even empty.
+10. **No mutant for "a rejected `PUT` that saves part of the plan"** (§4). FastAPI validates the whole body with pydantic before the handler runs, so no code path between a rejection and the database exists to mutate. AC-3's test still checks that the saved plan is unchanged after every rejection, which guards a future check moved into the handler. The nearest mutant, "an unknown key is dropped and the rest saved", is caught.
+11. **AC-7's "every signed-in page" test lists the paths** rather than reading them from the router: the link lives in `AuthenticatedLayout`, so a new route inside it gets the link, and the mutant that drops it fails every path.
 
 ### For the owner to confirm, as Q17
 

@@ -76,10 +76,9 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-/* Spec 013 Q9: a printed page holds the plan and the crisis services, without the app around them. */
+/* Spec 013 Q9: a printed page holds the plan and the crisis services, without buttons. The header
+   is hidden in AuthenticatedLayout.module.css: a class selector there beats an element one here. */
 @media print {
-  header,
-  footer,
   button {
     display: none;
   }

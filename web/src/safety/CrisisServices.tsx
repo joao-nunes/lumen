@@ -1,5 +1,5 @@
 import { Fragment, useId } from "react";
-import { formatDay } from "../lib/dates";
+import { formatFullDay } from "../lib/dates";
 import { CHECKED_ON, CRISIS_RESOURCES } from "./crisisResources";
 import styles from "./safety.module.css";
 
@@ -27,7 +27,7 @@ export function CrisisServices() {
           </li>
         ))}
       </ul>
-      <p className={styles.note}>Numbers and hours checked on {formatDay(CHECKED_ON)}.</p>
+      <p className={styles.note}>Numbers and hours checked on {formatFullDay(CHECKED_ON)}.</p>
     </section>
   );
 }
