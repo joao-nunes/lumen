@@ -22,6 +22,8 @@ make run                           # FastAPI serves the built frontend at http:/
 make schema                        # regenerate web/src/api/schema.d.ts after changing the API
 ```
 
+The shell is zsh on macOS. Quote globs that a tool matches itself (`grep -rn --include='*.py'`, `find . -name 'e2e*'`): an unquoted glob that matches no file is an error in zsh. Use BSD tools' flags (`sed -i ''`; `cat -A` doesn't exist).
+
 ## Workflow for every feature
 
 Plugin skills never override this file: where one disagrees, follow this file and name the rule you followed.
