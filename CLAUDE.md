@@ -22,6 +22,8 @@ make run                           # FastAPI serves the built frontend at http:/
 make schema                        # regenerate web/src/api/schema.d.ts after changing the API
 ```
 
+The shell is zsh on macOS. Quote globs in arguments (`grep -rn --include='*.py'`, `ls 'e2e*'`), and use BSD tools' flags (`sed -i ''`; `cat -A` doesn't exist).
+
 ## Workflow for every feature
 
 Plugin skills never override this file: where one disagrees, follow this file and name the rule you followed.
