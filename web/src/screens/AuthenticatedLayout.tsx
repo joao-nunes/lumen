@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { errorMessage } from "../api/client";
 import { fetchMe, logOut } from "../api/session";
 import { CrisisServices } from "../safety/CrisisServices";
@@ -46,6 +46,9 @@ export function AuthenticatedLayout() {
   return (
     <>
       <header className={styles.header}>
+        <Link to="/" className={styles.wordmark ?? ""}>
+          Lumen
+        </Link>
         <nav className={styles.nav}>
           <NavLink to="/">Check-in</NavLink>
           <NavLink to="/overview">Overview</NavLink>

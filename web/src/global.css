@@ -31,6 +31,26 @@
   /* Outlook keeps its own hues: the palette has no pair that tells better from harder apart. */
   --outlook-better: light-dark(#1baf7a, #199e70);
   --outlook-harder: light-dark(#6250d6, #9085e9);
+  /* Spec 016 §2.1: surfaces and controls, shades of the palette above. */
+  --surface: light-dark(#ffffff, #2e2c2a);
+  --surface-selected: light-dark(#efe9e3, #3a3734);
+  --control-border: light-dark(#8f877f, #857d76);
+  --focus: var(--text);
+  --radius-s: 0.5rem;
+  --radius-m: 0.75rem;
+  --shadow: 0 1px 2px rgb(56 56 56 / 0.06), 0 2px 8px rgb(56 56 56 / 0.06);
+  /* Spec 016 §2.2: one spacing scale and one type scale for every screen. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --text-sm: 0.875rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.875rem;
   /* Checked radios and checkboxes in the palette, not the system blue. */
   accent-color: var(--text);
   font-family: system-ui, sans-serif;
@@ -39,6 +59,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --shadow: none;
 }
 
 * {
@@ -56,24 +77,93 @@ a {
   text-underline-offset: 0.2em;
 }
 
+h1 {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: var(--text-xl);
+  letter-spacing: -0.015em;
+}
+
+h2 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+}
+
+/*
+ * Spec 016 §2.2: secondary by default; primary for the action that saves or confirms (a form's
+ * submit, or .primary); quiet buttons are styled in their own module.
+ */
 button {
-  padding: 0.375rem 0.875rem;
-  border: 1px solid var(--button);
-  border-radius: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0.4375rem 1rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-selected);
+}
+
+button[type="submit"],
+button.primary {
+  border-color: var(--button);
   background: var(--button);
   color: var(--button-text);
-  font: inherit;
-  cursor: pointer;
+}
+
+button[type="submit"]:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background: var(--button);
+  opacity: 0.9;
 }
 
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-button:focus-visible {
-  outline: 2px solid var(--text);
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input:not([type]),
+select,
+textarea {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+textarea {
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }
 
 /* Spec 013 Q9: a printed page holds the plan and the crisis services, without buttons. The header
@@ -81,6 +171,10 @@ button:focus-visible {
 @media print {
   button {
     display: none;
+  }
+
+  * {
+    box-shadow: none !important;
   }
 
   a[href^="tel:"] {

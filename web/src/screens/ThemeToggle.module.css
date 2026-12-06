@@ -1,10 +1,11 @@
 /* Quieter than the main buttons: an outline in the text colour. */
 .toggle {
   padding: 0.125rem 0.625rem;
-  border-color: var(--border);
+  min-height: 0;
+  border-color: var(--control-border);
   background: transparent;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .toggle[aria-pressed="true"] {
