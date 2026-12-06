@@ -40,7 +40,7 @@ class SafetyPlanIn(BaseModel):
 
 
 class SafetyPlanOut(BaseModel):
-    sections: dict[str, list[str]]
+    sections: Sections
     # None when the person has no plan.
     updated_at: datetime | None
 
@@ -48,8 +48,8 @@ class SafetyPlanOut(BaseModel):
 def _out(user: CurrentUser, db: UserDb) -> SafetyPlanOut:
     saved = get_safety_plan(db, user.user_id)
     if saved is None:
-        return SafetyPlanOut(sections={key: [] for key in SECTIONS}, updated_at=None)
-    return SafetyPlanOut(sections=saved.sections, updated_at=saved.updated_at)
+        return SafetyPlanOut(sections=Sections(**{key: [] for key in SECTIONS}), updated_at=None)
+    return SafetyPlanOut(sections=Sections(**saved.sections), updated_at=saved.updated_at)
 
 
 @router.get("/safety-plan", responses=error_responses(401))

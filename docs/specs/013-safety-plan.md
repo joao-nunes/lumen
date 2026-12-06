@@ -1,6 +1,6 @@
 # Spec 013: Safety plan and crisis resources
 
-**Status:** Draft. The owner decided Q1–Q9 (§6) before it was written, Q10–Q13 after the first draft, and Q14–Q16, raised by the review of dda9132. No question is open.
+**Status:** Approved, 2026-12-06 (PR #94; decisions in §6, implementation additions in §7). The professional review of §2.6 is still to come, before the implementation merges.
 **Builds on:** spec 001 (auth and the HTTP API), spec 005 (logging), spec 010 (personal context, the same kind of Tier 0 storage). This is the first of Milestone 4's three specs (Q1).
 
 ## 1. Goal
@@ -163,7 +163,25 @@ A `safety` group in `make mutate`, because this is what a person sees in a crisi
 
 ## 7. Added during implementation (for review)
 
-Nothing yet.
+### Professional review (§2.6)
+
+**Not yet done.** Before the implementation PR merges, the owner records here: the date, the reviewer's role (no name), what they reviewed and what changed. The wording to review: the section titles and help in `web/src/safety/sections.ts`, the services' descriptions in `web/src/safety/crisisResources.ts`, the empty-plan invitation in `web/src/safety/PlanView.tsx`, and the pages' introductions in `web/src/screens/SafetyPlanScreen.tsx` and `HelpScreen.tsx`. The "For the review" notes in §2.2 travel with it.
+
+### Choices made while implementing
+
+1. **One definition of whitespace: the Unicode `White_Space` property.** The API's trimming (pydantic's `strip_whitespace`) removes exactly those characters, checked over the Basic Multilingual Plane. JavaScript's `trim()` differs on two (it keeps U+0085 and removes U+FEFF), so the web app tests blankness with `/^\p{White_Space}*$/u` instead. AC-3's web test pastes an item of only U+0085, which the web app drops; a mutant uses `\s` instead and is caught.
+2. **A `401` also leaves Edit mode at once,** besides the client loading the sign-in page, so nothing typed stays on screen while the page changes. The draft is never stored in web storage or passed to the mutation cache; AC-3's test checks all four places.
+3. **`/auth/me` after a `403` is called directly,** not through the layout's `["me"]` query, so a failure there leaves Edit mode and its message as they are (the should-fix carried from the review of 363dda6). AC-3 tests it inside the real layout.
+4. **Text past 300 code points is cut off,** whether typed or pasted, at a code point boundary. Edit mode doesn't refuse the whole change.
+5. **No "Delete plan" button in the web app.** Removing every item and saving deletes the plan (Q16); the API's `DELETE` exists for a future account page. Edit mode has Add item, Remove, Save and Cancel; the plan's view has Edit and Print.
+6. **The services show their check date** ("Numbers and hours checked on 5 December 2026."), so someone on an older build can judge them (from the review of 1e13ccc).
+7. **The staleness test runs in its own job in `security.yml`,** next to `make audit`, so it runs on every pull request, every push to `master` and daily.
+8. **`/help` opens with "If you are in immediate danger, call 112."** above the services; the empty plan on `/help` links to `/safety-plan`. Both are for the review.
+9. **AC-7's "every signed-in page" test lists the paths** rather than reading them from the router: the link lives in `AuthenticatedLayout`, so a new route inside it gets the link, and the mutant that drops it fails every path.
+
+### For the owner to confirm, as Q17
+
+The author's choices that §2.5 states as settled: a number may be grouped any way (`22 203 07 07`); both phone-boundary fixes together; the `N / 300` counter; "Add item" disabled at 20; blank items dropped rather than blocking Save; the edits kept, with Lumen's own message, when a save fails; edits lost when the session ends; the message's wording; and the automatic `GET /auth/me` on a `403`. Once confirmed, they move to §6 as Q17.
 
 ## 8. Open questions
 

@@ -75,3 +75,17 @@ button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+/* Spec 013 Q9: a printed page holds the plan and the crisis services, without the app around them. */
+@media print {
+  header,
+  footer,
+  button {
+    display: none;
+  }
+
+  a[href^="tel:"] {
+    color: inherit;
+    text-decoration: none;
+  }
+}

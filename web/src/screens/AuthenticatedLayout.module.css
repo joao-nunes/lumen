@@ -18,3 +18,10 @@
   gap: 0.75rem;
   color: var(--muted);
 }
+
+.help {
+  padding: 0.125rem 0.625rem;
+  border: 2px solid currentColor;
+  border-radius: 1rem;
+  font-weight: 600;
+}
