@@ -105,6 +105,7 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 
 - **Fault injection (§4), 2026-12-06.** `make mutate GROUPS="style"`: 2/2 caught (control outlines back to the divider colour; muted text too light on a selected row). By hand, each run against the e2e style tests and reverted, each caught by its own test only: the focus ring removed (AC-3), the quiet buttons' padding removed (AC-4), the checked row's background removed (AC-5), the current page's background removed (AC-6). A `style` prop added to a card fails ESLint (AC-7).
 - **Print (AC-8), 2026-12-06,** in Chromium (print media, A4): `/safety-plan` and `/help` print the plan and the four services with the check date; no header, buttons or shadows, and the cards print as outlined boxes.
+- **After the review of 7827a7a** (owner asked to fix): the Overview's dimension cards, missed at first, now have the card look, and the quiet buttons are underlined only on hover, with no hover background.
 - **Before the restyle,** AC-1 failed on the missing tokens, and AC-3, AC-5 and AC-6 failed in e2e (the browser's 1px focus ring, no checked-row background, no wordmark). AC-4 passed already: it guards the restyle, and its fault above shows it bites.
 
 ### Choices made while implementing

@@ -28,13 +28,18 @@
   clear: both;
 }
 
+/* Spec 016 §2.2: text only, underlined on hover. :not(:disabled) outranks the global button hover. */
 .quiet {
   min-height: 2rem;
   padding: var(--space-1) var(--space-2);
   border-color: transparent;
   background: transparent;
-  text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.quiet:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
 }
 
 .item {
