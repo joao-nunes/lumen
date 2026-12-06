@@ -1,6 +1,6 @@
 # Spec 016: Visual refresh
 
-**Status:** Draft. The owner decided Q1–Q3 (§6) before it was written; §8 holds the open questions.
+**Status:** Draft. The owner decided Q1–Q3 (§6) before it was written and Q4–Q6 after the first draft. No question is open.
 **Builds on:** spec 002 (the web app and its palette), spec 003 (the Content-Security-Policy), spec 013 (the safety plan and help pages, PR #97). Numbered 016 because 014 and 015 are reserved for Milestone 4 (spec 013 Q1).
 
 ## 1. Goal
@@ -10,7 +10,7 @@ Lumen's pages work, but they look unfinished: the browser's own small selects an
 ### Non-goals
 
 - **The palette.** The off-white, greige, stone and charcoal colours, the heatmap's and outlook's colours, and the light and dark themes stay as they are (Q3). New tokens are only lighter or darker shades of the same colours, and each is named in §2.1.
-- **Behaviour and wording.** No screen gains or loses a control, and no text changes, so every role and accessible name the tests use stays the same. The one exception is the header's "Lumen" wordmark, if Q5 adds it. The score options stay a vertical list of radios (Q3).
+- **Behaviour and wording.** No screen gains or loses a control, and no text changes, so every role and accessible name the tests use stays the same. The one exception is the header's "Lumen" wordmark (Q5). The score options stay a vertical list of radios (Q3).
 - **Fonts, icons and libraries.** No web font, icon set or CSS framework: the system font stays, and nothing new is downloaded or added to `package.json`.
 - **The safety wording** under professional review (spec 013 §2.6).
 
@@ -94,6 +94,9 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 | Q1 | Where does the restyle go, with PR #97 open? | **Its own PR, on a branch from `feat/013-safety-plan`,** so the safety pages are included; it merges after #97. (owner, 2026-12-06) |
 | Q2 | Does it need a spec? | **Yes, a short one first,** as CLAUDE.md asks of every feature. (owner, 2026-12-06) |
 | Q3 | Which direction? | **"Soft cards"** with the same palette: cards, styled inputs, three kinds of button, score options as selectable rows. Not a horizontal pill scale, and not the box-free editorial style. (owner, 2026-12-06) |
+| Q4 | Cards on pure white in the light theme, or on a stone tint? | **White (`#ffffff`):** the most contrast for text (11.7:1) and the clearest card edge; a tint close to `#fcfaf6` would barely show. (owner, 2026-12-06) |
+| Q5 | A "Lumen" text wordmark at the start of the header? | **Yes,** as plain text in the app's font, linking to Check-in. (owner, 2026-12-06) |
+| Q6 | Is "Suggest scores" primary or secondary? | **Secondary,** so Save check-in is the check-in page's one dark button. (owner, 2026-12-06) |
 
 ## 7. Added during implementation (for review)
 
@@ -101,8 +104,4 @@ Nothing yet.
 
 ## 8. Open questions
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q4 | Cards on pure white (`#ffffff`) in the light theme, or on a stone tint lighter than the background? | **White:** the most contrast for text (11.7:1) and the clearest card edge; a tint close to `#fcfaf6` would barely show. |
-| Q5 | A "Lumen" text wordmark at the start of the header? | **Yes,** as plain text in the app's font, linking to Check-in: it anchors the one-row header, and needs no image or font. |
-| Q6 | Which kind is "Suggest scores", primary or secondary? | **Secondary:** Save check-in is the form's one submit, and a page with two dark buttons repeats today's problem. |
+None. Q4–Q6 were decided after the first draft (§6).
