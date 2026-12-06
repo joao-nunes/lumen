@@ -5,7 +5,7 @@
 
 ## 1. Goal
 
-Lumen's pages work, but they look unfinished: the browser's own small selects and thin text boxes, every button the same solid dark block, a header on two rows, and the 1–5 score options as bare radio lists. This spec gives the web app a calmer, more modern look while keeping its warm palette, and fixes one accessibility gap found while looking: text boxes and selects are outlined in `--border`, which has a contrast of 1.46:1 against the light background and 1.53:1 against the dark one, below the 3:1 that WCAG 2.2's 1.4.11 asks of a control's boundary.
+Lumen's pages work, but they look unfinished: the browser's own small selects and thin text boxes, every button the same solid dark block, a header that runs together with no wordmark or marked current page, and the 1–5 score options as bare radio lists. This spec gives the web app a calmer, more modern look while keeping its warm palette, and fixes one accessibility gap found while looking: text boxes and selects are outlined in `--border`, which has a contrast of 1.46:1 against the light background and 1.53:1 against the dark one, below the 3:1 that WCAG 2.2's 1.4.11 asks of a control's boundary.
 
 ### Non-goals
 
@@ -41,7 +41,7 @@ All in `global.css`. The colours are `light-dark()` pairs like the existing ones
   - **Secondary,** outlined in `--control-border` on `--surface`: every other button, such as Edit, Cancel, Print, Log out, Show older, Dark mode and Suggest scores (Q6).
   Disabled buttons keep their shape and lose contrast, with `cursor: not-allowed`.
 - **Inputs and selects:** `--surface`, a 1px `--control-border`, `--radius-s`, comfortable padding, the app's font size, and the full width of their column where they hold free text.
-- **Header on one row:** "Lumen" as a text wordmark (Q5), a plain `Link` to `/` that is never marked as the current page (a `NavLink` would give the check-in page two), then the navigation, then "Need help now?" and the account (email and Log out), wrapping on a narrow screen. The current page's link has `--surface-selected` and `aria-current="page"` (which `NavLink` already sets). "Need help now?" stays visually distinct (spec 013 §2.5).
+- **Header in two rows at Lumen's column width (owner, 2026-12-06):** "Lumen" as a text wordmark (Q5), a plain `Link` to `/` that is never marked as the current page (a `NavLink` would give the check-in page two), then the navigation on the first row; "Need help now?" on the left and the account (email and Log out) on the right of the second, wrapping further on a narrow screen. The current page's link has `--surface-selected` and `aria-current="page"` (which `NavLink` already sets). "Need help now?" stays visually distinct (spec 013 §2.5).
 - **Type and spacing:** one type scale (page title, card title, body, small) and a spacing scale in `rem`, used by every screen's module instead of one-off values.
 
 ### 2.3 Accessibility
@@ -106,11 +106,12 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 - **Fault injection (§4), 2026-12-06.** `make mutate GROUPS="style"`: 2/2 caught (control outlines back to the divider colour; muted text too light on a selected row). By hand, each run against the e2e style tests and reverted, each caught by its own test only: the focus ring removed (AC-3), the quiet buttons' padding removed (AC-4), the checked row's background removed (AC-5), the current page's background removed (AC-6). A `style` prop added to a card fails ESLint (AC-7).
 - **Print (AC-8), 2026-12-06,** in Chromium (print media, A4): `/safety-plan` and `/help` print the plan and the four services with the check date; no header, buttons or shadows, and the cards print as outlined boxes.
 - **After the review of 7827a7a** (owner asked to fix): the Overview's dimension cards, missed at first, now have the card look, and the quiet buttons are underlined only on hover, with no hover background.
+- **After the review of dcd0a93** (owner asked to fix): the Overview chart's hollow points and active-point halos are filled with `--surface`, the card's colour, not `--background`. One existing e2e test (`checkin.spec.ts`, spec 009 AC-8) found the hollow point by its `fill` value, so its selector changed from `var(--background)` to `var(--surface)`; it asserts the same thing. This is the only exception to AC-2's "existing tests unchanged".
 - **Before the restyle,** AC-1 failed on the missing tokens, and AC-3, AC-5 and AC-6 failed in e2e (the browser's 1px focus ring, no checked-row background, no wordmark). AC-4 passed already: it guards the restyle, and its fault above shows it bites.
 
 ### Choices made while implementing
 
-1. **The header wraps into two rows at Lumen's 48rem column,** not one: the wordmark and navigation on the first, then "Need help now?" on the left and the account on the right. All of them on one row needs about 72rem; widening the column for the header alone, or hiding the email, would change more than the look. For the owner to judge from the screenshots; §2.2 says "one row, wrapping on a narrow screen".
+1. **The header wraps into two rows at Lumen's 48rem column,** not one: the wordmark and navigation on the first, then "Need help now?" on the left and the account on the right. All of them on one row needs about 72rem; widening the column for the header alone, or hiding the email, would change more than the look. The owner accepted two rows after the review of dcd0a93, and §2.2 now says so.
 2. **Primary buttons are a form's submit, plus a global `primary` class** for "Allow hosted calls", which is a plain button. Secondary is every other button's default; `.quiet` lives in the safety plan's module, its only user.
 3. **Tags became pills** (a rounded outline, tinted when checked), the same idea as the score rows; §2.2 names only the cards for Tags.
 4. **The spacing and type scales** are `--space-1` to `--space-7` (0.25rem to 2rem) and `--text-sm`, `--text-md`, `--text-lg`, `--text-xl`. Every module uses them where a value matches a step; a few optical values between steps stay literal (0.125rem, 0.3125rem, 0.375rem and 0.625rem paddings, the login card's 1.75rem and 3rem margins, the 1.125rem numbers).

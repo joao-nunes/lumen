@@ -67,7 +67,7 @@ export function DimensionChart({
             stroke="none"
             isAnimationActive={false}
             dot={{ r: 2.5, fill: "var(--chart-line)", fillOpacity: 0.55, stroke: "none" }}
-            activeDot={{ r: 4, fill: "var(--chart-line)", stroke: "var(--background)" }}
+            activeDot={{ r: 4, fill: "var(--chart-line)", stroke: "var(--surface)" }}
           />
           <Line
             dataKey="volunteered"
@@ -75,8 +75,8 @@ export function DimensionChart({
             stroke="none"
             isAnimationActive={false}
             // Hollow, so it's told apart by shape, not colour. Never joined to the average (spec 009).
-            dot={{ r: 3, fill: "var(--background)", stroke: "var(--chart-line)", strokeWidth: 1.5 }}
-            activeDot={{ r: 4, fill: "var(--background)", stroke: "var(--chart-line)" }}
+            dot={{ r: 3, fill: "var(--surface)", stroke: "var(--chart-line)", strokeWidth: 1.5 }}
+            activeDot={{ r: 4, fill: "var(--surface)", stroke: "var(--chart-line)" }}
           />
           <Line
             dataKey="rolling"
@@ -86,7 +86,7 @@ export function DimensionChart({
             strokeLinecap="round"
             isAnimationActive={false}
             dot={false}
-            activeDot={{ r: 4, fill: "var(--chart-line)", stroke: "var(--background)" }}
+            activeDot={{ r: 4, fill: "var(--chart-line)", stroke: "var(--surface)" }}
           />
         </LineChart>
       </ResponsiveContainer>
