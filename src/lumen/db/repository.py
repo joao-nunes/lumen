@@ -17,6 +17,7 @@ from lumen.db import models
 from lumen.domain.checkin import Checkin
 from lumen.domain.hosted import Feature, Outcome
 from lumen.domain.observation import Observation
+from lumen.domain.safety_plan import SECTIONS, SavedPlan
 
 
 def create_user(session: Session, email: str) -> uuid.UUID:
@@ -185,6 +186,35 @@ def save_context(session: Session, user_id: uuid.UUID, value: str, now: datetime
             set_={"text": stmt.excluded.text, "updated_at": stmt.excluded.updated_at},
         )
     )
+
+
+def get_safety_plan(session: Session, user_id: uuid.UUID) -> SavedPlan | None:
+    """The person's safety plan (spec 013), or None if they have none."""
+    found = session.get(models.SafetyPlan, user_id)
+    if found is None:
+        return None
+    return SavedPlan({key: list(found.sections[key]) for key in SECTIONS}, found.updated_at)
+
+
+def save_safety_plan(
+    session: Session, user_id: uuid.UUID, sections: Mapping[str, list[str]], now: datetime
+) -> None:
+    """Replaces the person's plan; a missing section is empty. An empty plan deletes it (Q16)."""
+    full = {key: list(sections.get(key, [])) for key in SECTIONS}
+    if not any(full.values()):
+        delete_safety_plan(session, user_id)
+        return
+    stmt = insert(models.SafetyPlan).values(user_id=user_id, sections=full, updated_at=now)
+    session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["user_id"],
+            set_={"sections": stmt.excluded.sections, "updated_at": stmt.excluded.updated_at},
+        )
+    )
+
+
+def delete_safety_plan(session: Session, user_id: uuid.UUID) -> None:
+    session.execute(delete(models.SafetyPlan).where(models.SafetyPlan.user_id == user_id))
 
 
 def get_local_only(session: Session, user_id: uuid.UUID) -> bool:
