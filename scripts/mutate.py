@@ -2,7 +2,8 @@
 
 Each mutant replaces one exact snippet of source (or migration) code with a
 plausible bug. For each mutant, the runner recreates the test database, runs
-the full test suite, and restores the file, even on Ctrl-C.
+the full test suite, and restores the file, even on Ctrl-C. A mutant in web/
+runs the web app's tests (pnpm test) instead, with no database.
 
 Verdicts:
 - CAUGHT: at least one test failed.
@@ -18,6 +19,7 @@ the mutant to match the new code.
 """
 
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -82,6 +84,11 @@ HOSTED_READ = (
     "        if settings is None:\n"
     "            self._fail(call, Reason.STORAGE_FAILED)\n"
 )
+SAFETY_MIGRATION = "migrations/versions/2026_12_06_1200-9d3f6b1e2a47_safety_plans.py"
+ROUTES_SAFETY = API + "routes/safety_plan.py"
+WEB_SAFETY = "web/src/safety/"
+WEB_SCREENS = "web/src/screens/"
+LAYOUT = WEB_SCREENS + "AuthenticatedLayout.tsx"
 LOG_MIDDLEWARE = (
     "    app.add_middleware(RequestLogMiddleware, log=EventLog(clock) if log is None else log)\n"
 )
@@ -2290,6 +2297,219 @@ GROUPS: dict[str, list[Mutant]] = {
             "        WITH CHECK (true)\n",
         ),
     ],
+    "safety": [
+        # Spec 013 §4: what a person sees in a crisis, and the privacy of their plan.
+        Mutant(
+            SAFETY_MIGRATION,
+            "the safety plan policy loses its write check",
+            "        WITH CHECK (user_id = (SELECT current_app_user_id()))\n",
+            "        WITH CHECK (true)\n",
+        ),
+        Mutant(
+            SAFETY_MIGRATION,
+            "the app can't delete a safety plan",
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON safety_plans",
+            "GRANT SELECT, INSERT, UPDATE ON safety_plans",
+        ),
+        Mutant(
+            SAFETY_MIGRATION,
+            "a deleted user's plan stays",
+            '            ondelete="CASCADE",\n',
+            "",
+        ),
+        Mutant(
+            ROUTES_SAFETY,
+            "no limit on items per section",
+            "Section = Annotated[list[Item], Field(max_length=MAX_ITEMS)]",
+            "Section = Annotated[list[Item], Field()]",
+        ),
+        Mutant(
+            ROUTES_SAFETY,
+            "an empty item is accepted",
+            "strip_whitespace=True, min_length=1, max_length=MAX_ITEM_LENGTH",
+            "strip_whitespace=True, max_length=MAX_ITEM_LENGTH",
+        ),
+        Mutant(
+            ROUTES_SAFETY,
+            "the item limit is off by one",
+            "strip_whitespace=True, min_length=1, max_length=MAX_ITEM_LENGTH",
+            "strip_whitespace=True, min_length=1, max_length=MAX_ITEM_LENGTH - 1",
+        ),
+        Mutant(
+            ROUTES_SAFETY,
+            "items are stored untrimmed",
+            "strip_whitespace=True, min_length=1",
+            "strip_whitespace=False, min_length=1",
+        ),
+        Mutant(
+            ROUTES_SAFETY,
+            "an unknown key is dropped and the rest saved",
+            '    model_config = ConfigDict(extra="forbid")\n\n    warning_signs',
+            '    model_config = ConfigDict(extra="ignore")\n\n    warning_signs',
+        ),
+        Mutant(
+            REPOSITORY,
+            "six empty sections are saved as a row",
+            "    if not any(full.values()):\n",
+            "    if False:\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "sections.ts",
+            "item length counted in UTF-16 units",
+            "  return Array.from(text).length;\n",
+            "  return text.length;\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "sections.ts",
+            "an item accepts one code point too many",
+            "points.length > MAX_ITEM_LENGTH ?",
+            "points.length > MAX_ITEM_LENGTH + 1 ?",
+        ),
+        Mutant(
+            WEB_SAFETY + "sections.ts",
+            "blank judged by JavaScript's whitespace, not the API's",
+            "const BLANK = /^\\p{White_Space}*$/u;",
+            "const BLANK = /^\\s*$/;",
+        ),
+        Mutant(
+            WEB_SCREENS + "SafetyPlanScreen.tsx",
+            "Add item allows a 21st item",
+            "disabled={draft[key].length >= MAX_ITEMS}",
+            "disabled={draft[key].length > MAX_ITEMS}",
+        ),
+        Mutant(
+            WEB_SCREENS + "SafetyPlanScreen.tsx",
+            "blank items are sent to the API",
+            ".filter((text) => !isBlank(text))",
+            ".filter(() => true)",
+        ),
+        Mutant(
+            WEB_SCREENS + "SafetyPlanScreen.tsx",
+            "any failed save discards the edits",
+            "      if (error instanceof ApiError && error.status === 401) {\n",
+            "      if (error instanceof Error) {\n",
+        ),
+        Mutant(
+            WEB_SCREENS + "SafetyPlanScreen.tsx",
+            "the edits are kept after the session ends",
+            "        onDone();\n        return;\n",
+            "        return;\n",
+        ),
+        Mutant(
+            WEB_SCREENS + "SafetyPlanScreen.tsx",
+            "a failed save shows the API's message",
+            '<span role="alert">The plan wasn\'t saved. Your changes are still here; try again.</span>',
+            '<span role="alert">{save.error.message}</span>',
+        ),
+        Mutant(
+            WEB_SCREENS + "SafetyPlanScreen.tsx",
+            "a 403 doesn't refresh the CSRF cookie",
+            "        fetchMe().catch(() => undefined);\n",
+            "",
+        ),
+        Mutant(
+            WEB_SCREENS + "SafetyPlanScreen.tsx",
+            "spellcheck left on in item inputs",
+            "                spellCheck={false}\n",
+            "                spellCheck={true}\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "crisisResources.ts",
+            "a crisis number changed by one digit",
+            '{ text: "963 524 660", tel: "tel:+351963524660" }',
+            '{ text: "963 524 661", tel: "tel:+351963524661" }',
+        ),
+        Mutant(
+            WEB_SCREENS + "HelpScreen.tsx",
+            "the services hidden when the plan fails to load",
+            "      <CrisisServices />\n",
+            "      {!plan.isError && <CrisisServices />}\n",
+        ),
+        Mutant(
+            WEB_SCREENS + "HelpScreen.tsx",
+            "the services hidden on /help while the plan loads",
+            "      <CrisisServices />\n",
+            "      {!plan.isPending && <CrisisServices />}\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "PlanView.tsx",
+            "an item rendered as HTML",
+            "                    part\n",
+            "                    <span key={partIndex} dangerouslySetInnerHTML={{ __html: part }} />\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "phoneNumbers.ts",
+            "any run of digits becomes a link",
+            "const NATIONAL = `[289]\\\\d(?:${SEP}?\\\\d){7}`;",
+            "const NATIONAL = `\\\\d(?:${SEP}?\\\\d)*`;",
+        ),
+        Mutant(
+            WEB_SAFETY + "phoneNumbers.ts",
+            "numbers with +351 aren't linked",
+            "((?:${PREFIX})?${NATIONAL}|112|1411)",
+            "(${NATIONAL}|112|1411)",
+        ),
+        Mutant(
+            WEB_SAFETY + "phoneNumbers.ts",
+            "part of a longer run of digits is linked",
+            "const AFTER = `(?!\\\\d)(?!${SEP}\\\\d)`;",
+            'const AFTER = "";',
+        ),
+        Mutant(
+            WEB_SAFETY + "phoneNumbers.ts",
+            "a group of one digit is accepted",
+            "group.length < 2",
+            "group.length < 1",
+        ),
+        Mutant(
+            WEB_SAFETY + "phoneNumbers.ts",
+            "a link keeps 00351 in its target",
+            '  const national = found.replace(PREFIX_AT_START, "");\n',
+            "  const national = found;\n",
+        ),
+        Mutant(
+            LAYOUT,
+            "Need help now? missing from signed-in pages",
+            '        <NavLink to="/help" className={styles.help ?? ""}>\n          Need help now?\n',
+            '        <NavLink to="/help" className={styles.help ?? ""}>\n',
+        ),
+        Mutant(
+            "web/src/App.tsx",
+            "Need help now? shown when signed out",
+            "        <ThemeToggle />\n",
+            '        <ThemeToggle />\n        <a href="/help">Need help now?</a>\n',
+        ),
+        Mutant(
+            LAYOUT,
+            "the services missing when Lumen can't be reached",
+            "Reload the page to try again.</p>\n        <CrisisServices />\n",
+            "Reload the page to try again.</p>\n",
+        ),
+        Mutant(
+            LAYOUT,
+            "the services missing while the session check is pending",
+            "        <p>Loading…</p>\n        <CrisisServices />\n",
+            "        <p>Loading…</p>\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "staleness.ts",
+            "the staleness check disabled",
+            "  return today > freshUntil;\n",
+            "  return false;\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "staleness.ts",
+            "the list goes stale a day early",
+            "  return today > freshUntil;\n",
+            "  return today >= freshUntil;\n",
+        ),
+        Mutant(
+            WEB_SAFETY + "staleness.ts",
+            "the list goes stale a day late",
+            "  const lastDay = Math.min(day, daysInMonth);\n",
+            "  const lastDay = Math.min(day, daysInMonth) + 1;\n",
+        ),
+    ],
 }
 
 
@@ -2319,6 +2539,40 @@ def run_suite() -> tuple[int, str]:
     return result.returncode, lines[-1].strip("= ") if lines else result.stderr.strip()
 
 
+WEB = "web/"
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def run_web_suite() -> tuple[int, str]:
+    pnpm = shutil.which("pnpm")
+    if pnpm is None:
+        sys.exit("pnpm is not on PATH; it runs the web app's tests for mutants in web/")
+    result = subprocess.run(  # noqa: S603 (fixed arguments, no input)
+        [pnpm, "--dir", "web", "test"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    lines = ANSI.sub("", result.stdout).splitlines()
+    tests = [line.strip() for line in lines if line.strip().startswith("Tests ")]
+    return result.returncode, tests[-1] if tests else result.stderr.strip()[-200:]
+
+
+def web_verdict(returncode: int, summary: str) -> str:
+    if returncode == 0:
+        return "SURVIVED"
+    # A file that no longer loads fails its test file without failing a test: the harness broke.
+    return "CAUGHT" if re.search(r"\d+ failed", summary) else "INVALID"
+
+
+def run_mutant_suite(m: "Mutant") -> tuple[int, str, str]:
+    if m.path.startswith(WEB):
+        code, summary = run_web_suite()
+        return code, summary, web_verdict(code, summary)
+    code, summary = run_suite()
+    return code, summary, verdict(code, summary)
+
+
 def verdict(returncode: int, summary: str) -> str:
     if returncode == 0:
         return "SURVIVED"
@@ -2346,7 +2600,13 @@ def main(selected: list[str]) -> None:
     code, summary = run_suite()
     if code != 0:
         sys.exit(f"Baseline suite is not green, fix it first: {summary}")
-    print(f"Baseline: {summary}\n")
+    print(f"Baseline: {summary}")
+    if any(m.path.startswith(WEB) for m in mutants):
+        code, summary = run_web_suite()
+        if code != 0:
+            sys.exit(f"Baseline web suite is not green, fix it first: {summary}")
+        print(f"Baseline (web): {summary}")
+    print()
 
     caught = 0
     for m in mutants:
@@ -2354,10 +2614,9 @@ def main(selected: list[str]) -> None:
         original = path.read_text()
         try:
             path.write_text(original.replace(m.old, m.new))
-            code, summary = run_suite()
+            code, summary, result = run_mutant_suite(m)
         finally:
             path.write_text(original)
-        result = verdict(code, summary)
         caught += result == "CAUGHT"
         print(f"{result:<8}  {path.name:<16} {m.name:<46} [{summary}]", flush=True)
 

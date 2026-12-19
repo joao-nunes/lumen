@@ -202,6 +202,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/safety-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Safety Plan */
+        get: operations["read_safety_plan_api_safety_plan_get"];
+        /**
+         * Write Safety Plan
+         * @description Replaces the whole plan. Six empty sections delete it (Q16).
+         */
+        put: operations["write_safety_plan_api_safety_plan_put"];
+        post?: never;
+        /**
+         * Remove Safety Plan
+         * @description Deletes the plan. Deleting when there is none succeeds too.
+         */
+        delete: operations["remove_safety_plan_api_safety_plan_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/privacy": {
         parameters: {
             query?: never;
@@ -508,6 +533,34 @@ export interface components {
             mean: number;
             /** N */
             n: number;
+        };
+        /** SafetyPlanIn */
+        SafetyPlanIn: {
+            sections: components["schemas"]["Sections"];
+        };
+        /** SafetyPlanOut */
+        SafetyPlanOut: {
+            sections: components["schemas"]["Sections"];
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /**
+         * Sections
+         * @description The six Stanley-Brown sections (spec 013 §2.1), in order. All six are required.
+         */
+        Sections: {
+            /** Coping Strategies */
+            coping_strategies: string[];
+            /** Distractions */
+            distractions: string[];
+            /** People To Ask */
+            people_to_ask: string[];
+            /** Professionals */
+            professionals: string[];
+            /** Safe Environment */
+            safe_environment: string[];
+            /** Warning Signs */
+            warning_signs: string[];
         };
         /** SuggestionIn */
         SuggestionIn: {
@@ -1195,6 +1248,131 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_safety_plan_api_safety_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyPlanOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    write_safety_plan_api_safety_plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyPlanOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_safety_plan_api_safety_plan_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

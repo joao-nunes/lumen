@@ -36,6 +36,16 @@ export function formatDay(day: string): string {
   }).format(new Date(day));
 }
 
+/** With the year, for a date that may be read long after it, such as a check date. */
+export function formatFullDay(day: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC", // as in formatDay
+  }).format(new Date(day));
+}
+
 export function formatShortDay(day: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
     day: "numeric",

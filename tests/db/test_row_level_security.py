@@ -1,6 +1,7 @@
 """Row-level security: the database itself keeps each user's data private,
 even when application queries forget to filter by user."""
 
+import json
 import uuid
 from datetime import UTC, date, datetime
 
@@ -10,14 +11,16 @@ from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from lumen.db import models
-from lumen.db.repository import save_checkin, set_local_only
+from lumen.db.repository import save_checkin, save_safety_plan, set_local_only
 from lumen.db.scope import USER_SETTING, user_transaction
 from lumen.domain.checkin import Checkin
 from lumen.domain.dimensions import Dimension
+from lumen.domain.safety_plan import SECTIONS
 from tests.db.factories import new_user
 from tests.db.roles import APP, AUTH, act_as
 
 DAY = date(2026, 10, 23)
+EMPTY_SECTIONS = json.dumps({key: [] for key in SECTIONS})
 
 
 def checkin(mood: int) -> Checkin:
@@ -180,3 +183,31 @@ def test_spec012_ac10_settings_and_audit_rows_are_private_and_the_audit_is_appen
         {"id": alices_call},
     )
     assert finished.rowcount == 1
+
+
+def test_spec013_ac4_one_person_cannot_touch_anothers_safety_plan(session: Session) -> None:
+    alice, bob = new_user(session), new_user(session)
+    now = datetime(2026, 12, 6, tzinfo=UTC)
+    save_safety_plan(session, bob, {"people_to_ask": ["Bob's sister"]}, now)
+
+    act_as(session, APP, alice)
+    assert session.scalars(text("SELECT user_id FROM safety_plans")).all() == []
+    assert session.execute(text("UPDATE safety_plans SET updated_at = now()")).rowcount == 0
+    assert session.execute(text("DELETE FROM safety_plans")).rowcount == 0
+    # A plain INSERT without RETURNING, so the write check is what's tested (see above).
+    with pytest.raises(ProgrammingError, match="row-level security"), session.begin_nested():
+        session.execute(
+            text(
+                "INSERT INTO safety_plans (user_id, sections, updated_at) "
+                "VALUES (:bob, :sections, now())"
+            ),
+            {"bob": bob, "sections": EMPTY_SECTIONS},
+        )
+
+
+def test_spec013_ac6_deleting_the_user_removes_their_safety_plan(session: Session) -> None:
+    alice = new_user(session)
+    save_safety_plan(session, alice, {"warning_signs": ["Not sleeping"]}, datetime.now(UTC))
+
+    session.execute(text("DELETE FROM users WHERE id = :id"), {"id": alice})
+    assert session.scalar(text("SELECT count(*) FROM safety_plans")) == 0

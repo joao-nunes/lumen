@@ -3,6 +3,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { errorMessage } from "../api/client";
 import { fetchMe, logOut } from "../api/session";
+import { CrisisServices } from "../safety/CrisisServices";
 import styles from "./AuthenticatedLayout.module.css";
 
 /** Every screen behind login. A missing session sends the user to Log in (see api/session.ts). */
@@ -12,11 +13,23 @@ export function AuthenticatedLayout() {
   const navigate = useNavigate();
   const [logOutError, setLogOutError] = useState<string | null>(null);
 
+  // The crisis services show on both screens: they're public and built in, so they need no API
+  // (spec 013 Q14), and a session check that hangs must not leave the page without them.
   if (me.isPending) {
-    return <p>Loading…</p>;
+    return (
+      <>
+        <p>Loading…</p>
+        <CrisisServices />
+      </>
+    );
   }
   if (me.isError) {
-    return <p role="alert">Lumen couldn't be reached. Reload the page to try again.</p>;
+    return (
+      <>
+        <p role="alert">Lumen couldn't be reached. Reload the page to try again.</p>
+        <CrisisServices />
+      </>
+    );
   }
 
   async function handleLogOut() {
@@ -37,8 +50,12 @@ export function AuthenticatedLayout() {
           <NavLink to="/">Check-in</NavLink>
           <NavLink to="/overview">Overview</NavLink>
           <NavLink to="/context">Personal context</NavLink>
+          <NavLink to="/safety-plan">Safety plan</NavLink>
           <NavLink to="/privacy">Privacy</NavLink>
         </nav>
+        <NavLink to="/help" className={styles.help ?? ""}>
+          Need help now?
+        </NavLink>
         <span className={styles.account}>
           {me.data.email}
           <button type="button" onClick={() => void handleLogOut()}>
