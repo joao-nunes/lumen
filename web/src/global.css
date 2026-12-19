@@ -146,7 +146,7 @@ input:not([type]),
 select,
 textarea {
   min-height: 2.5rem;
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-s);
   background: var(--surface);
@@ -155,6 +155,7 @@ textarea {
 }
 
 textarea {
+  padding: var(--space-2) var(--space-3);
   line-height: 1.5;
 }
 

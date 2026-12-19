@@ -119,8 +119,8 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 6. **A polish pass after the review of d11d4fa** (owner, 2026-12-19, from an audit with the unslop design skill), CSS only, no wording or behaviour:
    - Headings (`h1` to `h3`) and the wordmark at weight 600, not the browser's 700, so size and colour carry the hierarchy.
    - In a score row the name stays `<strong>`, now at weight 500, and its description is `--muted`, so the name leads without heavy bold. Muted text on `--surface-selected` is already one of AC-1's pairs.
-   - "Using your personal context" and "Suggested, please check" are small muted text, not italic.
-   - Spacing on a 4px grid: buttons are `--space-1` `--space-4` with a 2.5rem minimum height, the same as inputs, so buttons and inputs are 40px tall (was 2.25rem with 7px padding; the quiet buttons and the Dark mode switch keep their own smaller heights); header links and "Need help now?" pad `--space-1` instead of 5px; the tag, legend, dot and tooltip gaps that were 6px or 10px take `--space-2` or `--space-3`.
+   - "Using your personal context", "Suggested, please check" and a tag's "(suggested)" are small muted text, not italic; the tag's stays an `<em>` with `font-style: normal`.
+   - Spacing on a 4px grid: buttons are `--space-1` `--space-4` and text boxes and selects `--space-1` `--space-3`, all with a 2.5rem minimum height, so a button and a one-line input beside it are both 40px tall (buttons were 2.25rem with 7px padding, text boxes 42px; a textarea keeps `--space-2` above and below for writing; the quiet buttons and the Dark mode switch keep their own smaller heights); header links and "Need help now?" pad `--space-1` instead of 5px; the tag, legend, dot and tooltip gaps that were 6px or 10px take `--space-2` or `--space-3`.
 
 ### Suggestions, not made (they change wording or behaviour, so they need a spec)
 
