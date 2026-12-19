@@ -87,7 +87,7 @@ test("register, check in by keyboard, see the overview, reload, log out", async 
   // point and no filled one, and its heatmap cell is marked.
   const volunteered = page.getByRole("region", { name: added });
   await expect(volunteered.getByText("Also mentioned on 1 day without being asked")).toBeVisible();
-  await expect(volunteered.locator('svg circle[fill="var(--background)"]')).toHaveCount(1);
+  await expect(volunteered.locator('svg circle[fill="var(--surface)"]')).toHaveCount(1);
   await expect(volunteered.locator('svg circle[fill="var(--chart-line)"]')).toHaveCount(0);
   // Never joined: the only drawn line is the 7-day average's, which Recharts renders even empty.
   await expect(

@@ -137,6 +137,7 @@ function PlanEditor({ saved, onDone }: { saved: SafetyPlan; onDone: () => void }
               </span>
               <button
                 type="button"
+                className={styles.quiet}
                 aria-label={`Remove ${title}, item ${String(index + 1)}`}
                 onClick={() => {
                   update(key, (items) => items.filter((i) => i.id !== item.id));
@@ -148,6 +149,7 @@ function PlanEditor({ saved, onDone }: { saved: SafetyPlan; onDone: () => void }
           ))}
           <button
             type="button"
+            className={styles.quiet}
             disabled={draft[key].length >= MAX_ITEMS}
             onClick={() => {
               update(key, (items) => [...items, toItem("")]);

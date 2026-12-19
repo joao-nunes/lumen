@@ -20,6 +20,15 @@ export default defineConfig(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      // Spec 016 AC-7: React applies a style prop through the DOM, which the CSP doesn't block,
+      // so this rule keeps styles in global.css and CSS modules.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "Put styles in a CSS module or global.css, never a style prop (spec 016 AC-7).",
+        },
+      ],
     },
   },
 );

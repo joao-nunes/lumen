@@ -102,6 +102,7 @@ function LocalOnlySwitch({ saved }: { saved: PrivacySettings }) {
           <div className={styles.actions}>
             <button
               type="button"
+              className="primary"
               disabled={save.isPending}
               onClick={() => {
                 save.mutate(false);

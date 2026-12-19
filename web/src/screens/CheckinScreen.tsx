@@ -264,7 +264,8 @@ function CheckinForm({
                   }}
                 />
                 <span>
-                  <strong>{anchor.label}</strong> {anchor.description}
+                  <strong className={styles.anchorLabel}>{anchor.label}</strong>{" "}
+                  <span className={styles.anchorDescription}>{anchor.description}</span>
                 </span>
               </label>
             );
