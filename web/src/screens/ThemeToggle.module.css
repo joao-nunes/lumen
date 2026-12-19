@@ -1,6 +1,6 @@
 /* Quieter than the main buttons: an outline in the text colour. */
 .toggle {
-  padding: 0.125rem 0.625rem;
+  padding: 0.125rem var(--space-3);
   min-height: 0;
   border-color: var(--control-border);
   background: transparent;

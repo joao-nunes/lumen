@@ -11,7 +11,7 @@
 .wordmark {
   margin-right: var(--space-2);
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
 }
@@ -24,7 +24,7 @@
 }
 
 .nav a {
-  padding: 0.3125rem var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-s);
   color: var(--muted);
   text-decoration: none;
@@ -41,7 +41,7 @@
 }
 
 .help {
-  padding: 0.3125rem 0.875rem;
+  padding: var(--space-1) var(--space-4);
   border: 2px solid currentColor;
   border-radius: 1rem;
   font-weight: 600;

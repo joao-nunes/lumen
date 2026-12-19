@@ -80,16 +80,19 @@ a {
 h1 {
   margin: var(--space-2) 0 var(--space-4);
   font-size: var(--text-xl);
+  font-weight: 600;
   letter-spacing: -0.015em;
 }
 
 h2 {
   font-size: var(--text-lg);
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 h3 {
   font-size: 1rem;
+  font-weight: 600;
 }
 
 fieldset {
@@ -102,8 +105,8 @@ fieldset {
  * submit, or .primary); quiet buttons are styled in their own module.
  */
 button {
-  min-height: 2.25rem;
-  padding: 0.4375rem 1rem;
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-4);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-s);
   background: var(--surface);

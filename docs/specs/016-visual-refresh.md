@@ -114,8 +114,18 @@ A `style` group in `make mutate`, whose web mutants run with `pnpm test`:
 1. **The header wraps into two rows at Lumen's 48rem column,** not one: the wordmark and navigation on the first, then "Need help now?" on the left and the account on the right. All of them on one row needs about 72rem; widening the column for the header alone, or hiding the email, would change more than the look. The owner accepted two rows after the review of dcd0a93, and §2.2 now says so.
 2. **Primary buttons are a form's submit, plus a global `primary` class** for "Allow hosted calls", which is a plain button. Secondary is every other button's default; `.quiet` lives in the safety plan's module, its only user.
 3. **Tags became pills** (a rounded outline, tinted when checked), the same idea as the score rows; §2.2 names only the cards for Tags.
-4. **The spacing and type scales** are `--space-1` to `--space-7` (0.25rem to 2rem) and `--text-sm`, `--text-md`, `--text-lg`, `--text-xl`. Every module uses them where a value matches a step; a few optical values between steps stay literal (0.125rem, 0.3125rem, 0.375rem and 0.625rem paddings, the login card's 1.75rem and 3rem margins, the 1.125rem numbers).
+4. **The spacing and type scales** are `--space-1` to `--space-7` (0.25rem to 2rem) and `--text-sm`, `--text-md`, `--text-lg`, `--text-xl`. Every module uses them where a value matches a step; spacing sits on a 4px grid (see choice 6); what stays literal is the 2px (0.125rem) nudges inside the Dark mode switch and the Numbers table, the sizes of dots and heatmap cells, the tooltip's 0.375rem radius, the login card's 1.75rem and 3rem margins, and the 1.125rem numbers.
 5. **Score rows and nav links tint lightly on hover,** half of `--surface-selected`, so a row reads as clickable before it's checked.
+6. **A polish pass after the review of d11d4fa** (owner, 2026-12-19, from an audit with the unslop design skill), CSS only, no wording or behaviour:
+   - Headings (`h1` to `h3`) and the wordmark at weight 600, not the browser's 700, so size and colour carry the hierarchy.
+   - In a score row the name stays `<strong>`, now at weight 500, and its description is `--muted`, so the name leads without heavy bold. Muted text on `--surface-selected` is already one of AC-1's pairs.
+   - "Using your personal context" and "Suggested, please check" are small muted text, not italic.
+   - Spacing on a 4px grid: buttons are `--space-1` `--space-4` with a 2.5rem minimum height, the same as inputs, so buttons and inputs are 40px tall (was 2.25rem with 7px padding; the quiet buttons and the Dark mode switch keep their own smaller heights); header links and "Need help now?" pad `--space-1` instead of 5px; the tag, legend, dot and tooltip gaps that were 6px or 10px take `--space-2` or `--space-3`.
+
+### Suggestions, not made (they change wording or behaviour, so they need a spec)
+
+- **The Overview before any check-in** shows seven empty heatmaps, "Not enough data yet (0 days)" fourteen times, and the chart's legend with no chart under it. One short empty state until the first check-in would say the same thing once.
+- **Tags show their stored names,** such as `caffeine_late` and `poor_sleep`. A display name ("Late caffeine", "Poor sleep") would read as words, the way dimensions already have `display_name`.
 
 ## 8. Open questions
 
